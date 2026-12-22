@@ -51,11 +51,49 @@ test('pas de victoire avant le retour, pas de déplacement à travers un mur',()
  assert.equal(move(m,42).winner,0)
 })
 test('une IA ne dépend pas des piles secrètes des autres participants',()=>{
- const s=createGame(3,rng(2))
- const action=choose(s,s.decks[0][0])
- s.decks[1].reverse()
- s.decks[2].reverse()
- assert.deepEqual(choose(s,s.decks[0][0]),action)
+ for(const difficulty of [0,1,2]){
+   const s=createGame(3,rng(2),{difficulty})
+   const action=choose(s,s.decks[0][0])
+   s.decks[1].reverse()
+   s.decks[2].reverse()
+   assert.deepEqual(choose(s,s.decks[0][0]),action)
+ }
+})
+test('compatibilité des parties V1 et contrôle des paramètres',()=>{
+ const legacy=createGame(3,rng(9))
+ delete legacy.difficulty
+ delete legacy.quota
+ assert(validate(legacy))
+ assert(!validate({...legacy,quota:3}))
+ assert(!validate({...legacy,difficulty:3}))
+ assert.throws(()=>createGame(2,rng(5),{difficulty:-1}))
+})
+test('en difficile, éviter une victoire adverse possible au tour suivant',()=>{
+ const s=createGame(2,rng(4),{difficulty:2})
+ s.pawns[1]=12
+ s.decks[1]=[]
+ function canReturn(defend){
+   const plan=choose(s,s.decks[0][0],defend)
+   const reply=move(insert(s,plan.entry,plan.b),plan.dest)
+   return choose({...reply,difficulty:1},undefined).dest===homes[1]
+ }
+ assert.equal(canReturn(false),true)
+ assert.equal(canReturn(true),false)
+})
+test('parties rapides à trois trésors et retour au camp aux trois niveaux',()=>{
+ for(const difficulty of [0,1,2])for(const count of [2,3,4])for(let i=0;i<5;i++){
+   let s=createGame(count,rng(32+i),{difficulty,quick:true})
+   assert.equal(s.quota,3)
+   assert.equal(new Set(s.decks.flat()).size,3*count)
+   while(s.phase!=='end'&&s.turn<=220){
+     const plan=choose(s,s.decks[s.player][0],!s.decks[(s.player+1)%count].length)
+     s=move(insert(s,plan.entry,plan.b),plan.dest)
+     assert(validate(s))
+   }
+   assert.equal(s.phase,'end')
+   assert.equal(s.pawns[s.winner],homes[s.winner])
+   assert.deepEqual(s.decks[s.winner],[])
+ }
 })
 test('90 parties complètes, reprise à chaque demi-tour, avec 2 à 4 pions',()=>{
  for(const n of [2,3,4])for(let i=0;i<30;i++){

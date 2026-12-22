@@ -1,4 +1,5 @@
-import {lanes, row, col, homes, paths, coord, laneName, prizes} from './engine.mjs'
+import {lanes, row, col, homes, paths, coord, laneName, prizes, objective} from './engine.mjs'
+import {cue} from './feedback.mjs'
 
 const canvas=document.querySelector('#tiles'), ctx=canvas.getContext('2d')
 const tray=document.querySelector('#spare'), trayCtx=tray.getContext('2d')
@@ -43,16 +44,16 @@ function face(b,variant){
   g.scale(2.2,2.2)
   const sand=g.createLinearGradient(0,0,45,100)
   sand.addColorStop(0,'#fff0c1');sand.addColorStop(1,'#ffd892')
-  box(g,0,0,100,100,6,'#b67e46')
+  box(g,0,0,100,100,6,'#edc27a')
   box(g,.85,.85,98.3,98.3,6,sand)
   for(let n=0;n<9;n++){
     const a=10+(n*27+variant*9)%77,k=10+(n*49+12*variant)%83
     box(g,a,k,2+n%4,1.8,1,n%3?'#d590352c':'#fff9d6')
   }
   function block(x,w,mark){
-    box(g,x,0,w,25.8,4,'#16264c')
-    box(g,x+1.4,1.2,w-2.8,22,3.8,'#35487b')
-    box(g,x+1.5,1.4,w-3,17.4,3.5,mark?'#5279b1':'#5a80b5')
+    box(g,x,0,w,24,4,'#101d45')
+    box(g,x+1.4,1.2,w-2.8,20.5,3.8,'#24396c')
+    box(g,x+1.5,1.4,w-3,16,3.5,mark?'#4368a6':'#5075ae')
     box(g,x+3.4,2,w-6.8,3,1.5,'#91b6e1')
     if(mark)line(g,[[x+5,12],[x+9,9]],'#80a3d3',3)
     else circle(g,x+w-6,13,1.6,'#45669c')
@@ -69,11 +70,30 @@ function drawTile(g,t,cx,cy,size=100){
   g.drawImage(face(t.b,t.id%4),cx-size/2,cy-size/2,size,size)
 }
 function treasure(g,t,cx,cy,size=100){
-  if(t.prize!=null)image(g,t.prize,cx,cy,.55*size)
+  if(t.prize!=null)image(g,t.prize,cx,cy,.6*size)
 }
-function drawTray(t){
+function star(g,a,b,r,color){
+  g.beginPath()
+  for(let i=0;i<8;i++){
+    const theta=i*Math.PI/4,d=i%2?r*.35:r
+    g.lineTo(a+Math.cos(theta)*d,b+Math.sin(theta)*d)
+  }
+  g.closePath()
+  fill(g,color)
+}
+function markGoal(g,a,b){
+  box(g,a-43,b-43,86,86,18,'#ffec643d')
+  g.strokeStyle='#4b168f';g.lineWidth=12;g.stroke()
+  g.strokeStyle='#ffe547';g.lineWidth=6;g.stroke()
+  star(g,a-33,b-33,22,'#461678')
+  star(g,a-33,b-33,16,'#ffe239')
+  star(g,a-33,b-33,8,'#fff')
+}
+function drawTray(t,goal){
   trayCtx.setTransform(2,0,0,2,0,0);trayCtx.clearRect(0,0,100,100)
-  drawTile(trayCtx,t,50,50);treasure(trayCtx,t,50,50)
+  drawTile(trayCtx,t,50,50)
+  if(goal)markGoal(trayCtx,50,50)
+  treasure(trayCtx,t,50,50)
   tray.setAttribute('aria-label','Tuile en réserve'+(t.prize!=null?' · '+prizes[t.prize]:''))
 }
 function home(i,p){
@@ -96,6 +116,11 @@ function highlighter(entry){
   box(ctx,...rect,9,'#ffed551f')
   ctx.strokeStyle='#ff8b16';ctx.lineWidth=10;ctx.stroke()
   ctx.strokeStyle='#fffa71';ctx.lineWidth=5;ctx.stroke()
+  ctx.save()
+  ctx.translate(x(a),y(a));ctx.rotate(Math.floor(entry/3)*Math.PI/2)
+  line(ctx,[[-21,-81],[0,-60],[21,-81]],ink,19)
+  line(ctx,[[-21,-81],[0,-60],[21,-81]],'#fff658',10)
+  ctx.restore()
 }
 function routeLayer(s,routes,focus){
   for(const [i,route] of routes){
@@ -124,6 +149,8 @@ function floor(s,skip=[],show=()=>{}){
   s.board.forEach((t,i)=>{if(!skip.includes(i))drawTile(ctx,t,x(i),y(i))})
   homes.slice(0,s.pawns.length).forEach(home)
   show()
+  const target=objective(s,0)
+  if(target>=0&&!skip.includes(target))markGoal(ctx,x(target),y(target))
   s.board.forEach((t,i)=>{if(!skip.includes(i))treasure(ctx,t,x(i),y(i))})
 }
 function pawns(s,omit=[]){
@@ -132,18 +159,25 @@ function pawns(s,omit=[]){
     const group=s.pawns.map((v,k)=>v===i&&!omit.includes(k)?k:-1).filter(k=>k!==-1)
     const n=group.indexOf(p),stack=group.length>1,prize=s.board[i].prize!=null
     const a=stack?(n%2?23:-23):prize?-17:0
-    const b=stack?(n>1?24:-20):prize?15:0
+    const b=stack?(group.length===2?14:n>1?24:-20):prize?15:0
+    if(prize&&!stack)circle(ctx,x(i),y(i),33,'#ffdf9a')
     token(p,x(i)+a,y(i)+b,stack?57:prize?75:101,p===s.player)
-    if(prize)image(ctx,s.board[i].prize,x(i)+25,y(i)-24,44)
+    if(prize&&n===group.length-1)image(ctx,s.board[i].prize,x(i)+(stack?0:25),y(i)-(stack?28:24),44)
   })
 }
 export function paint(s,interactive=true){
-  begin();drawTray(s.spare)
+  begin();drawTray(s.spare,objective(s,0)===-1)
   const human=s.player===0&&interactive
   const routes=s.phase==='move'&&human?paths(s.board,s.pawns[0]):null
   floor(s,[],()=>{
     if(s.phase==='insert'&&s.entry!==null)highlighter(s.entry)
     if(routes)routeLayer(s,routes,s.selected)
+    if(s.player&&s.phase==='move'){
+      const path=paths(s.board,s.pawns[s.player]).get(s.planned).map(i=>[x(i),y(i)])
+      line(ctx,path,ink,18);line(ctx,path,colors[s.player],10)
+      circle(ctx,x(s.planned),y(s.planned),35,ink)
+      circle(ctx,x(s.planned),y(s.planned),30,colors[s.player])
+    }
   })
   pawns(s)
   if(s.selected!==null&&routes){
@@ -159,7 +193,7 @@ export function paint(s,interactive=true){
       return `<button type="button" class="arrow" data-entry="${e}" style="${pos(a,b)};--angle:${90*d}deg" aria-label="${laneName(e)}${e===s.blocked?' interdite':''}" aria-pressed="${e===s.entry}" ${e===s.blocked?'disabled':''}><span></span></button>`
     }).join('')
   }
-  if(routes)html=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
+  if(routes)html=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===objective(s,0)?'Objectif ':''}${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
   controls.innerHTML=html
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -194,11 +228,13 @@ export async function slide(before,after,multiplier){
   const dx=x(lane[1])-x(first),dy=y(lane[1])-y(first)
   const moving=before.pawns.map((i,p)=>lane.includes(i)?p:-1).filter(p=>p>=0)
   controls.innerHTML=''
-  await frames(780*multiplier,t=>{
+  const goal=before.decks[0][0]
+  await frames(800*multiplier,t=>{
     begin()
-    const q=clamp((t-.18)/.62),travel=smooth(q)+.045*Math.sin(q*Math.PI*2)*-1
+    const q=clamp((t-.15)/.66),travel=smooth(q)-.105*Math.sin(q*Math.PI*2)
     const settled=clamp((t-.75)/.25)
-    floor(before,lane,()=>highlighter(after.entry))
+    floor(before,lane)
+    highlighter(after.entry)
     pawns(before,moving)
     ctx.save()
     ctx.beginPath();ctx.roundRect(2,2,side-4,side-4,24);ctx.clip()
@@ -214,7 +250,10 @@ export async function slide(before,after,multiplier){
         ctx.rotate((n===-1?1-travel:travel)*-.12)
         ctx.shadowColor='#ffce32';ctx.shadowBlur=22
       }
-      drawTile(ctx,tile,0,0,100*factor);treasure(ctx,tile,0,0,100*factor)
+      ctx.scale(factor,factor)
+      drawTile(ctx,tile,0,0)
+      if(tile.prize===goal)markGoal(ctx,0,0)
+      treasure(ctx,tile,0,0)
       ctx.restore()
     }
     for(const p of moving){
@@ -229,22 +268,58 @@ export async function slide(before,after,multiplier){
     if(t>.62)sparks(x(first),y(first),(t-.62)/.38)
     if(t>.68)sparks(x(last),y(last),(t-.68)/.32)
   })
-  drawTray(after.spare)
+  drawTray(after.spare,objective(after,0)===-1)
   if(!reduced.matches)tray.animate([{transform:'scale(.5) rotate(-12deg)'},{transform:'scale(1.12)'},{transform:'none'}],{duration:240})
 }
 export async function walk(s,dest,multiplier){
   const route=paths(s.board,s.pawns[s.player]).get(dest)
   controls.innerHTML=''
   const length=route.length-1
-  await frames((length?Math.min(1400,190+length*115):260)*multiplier,t=>{
+  let step=-1
+  await frames((length?Math.min(1750,240+length*145):230)*multiplier,t=>{
     begin()
+    const offset=t*length,i=Math.floor(offset),a=route[i],b=route[i+1]??a
+    const u=smooth(offset-i),cx=mix(x(a),x(b),u),cy=mix(y(a),y(b),u)
     floor(s,[],()=>{
-      const points=route.map(i=>[x(i),y(i)])
-      line(ctx,points,'#fff',19);line(ctx,points,'#df1964',11)
+      const points=[[cx,cy],...route.slice(i+1).map(j=>[x(j),y(j)])]
+      line(ctx,points,s.player?ink:'#fff',19);line(ctx,points,s.player?colors[s.player]:'#df1964',11)
+      for(let j=Math.max(0,i-2);j<=i;j++){
+        star(ctx,x(route[j]),y(route[j]),15-(offset-j)*4,'#fff')
+      }
     })
     pawns(s,[s.player])
-    const offset=t*length,i=Math.floor(offset),a=route[i],b=route[i+1]??a
+    if(i!==step&&length&&multiplier===1&&(length<10||i%2===0))cue('step',!s.player)
+    step=i
     const leap=Math.sin((offset-i)*Math.PI)
-    token(s.player,mix(x(a),x(b),offset-i),mix(y(a),y(b),offset-i)-leap*16,100+leap*7,true)
+    circle(ctx,cx,cy+10,33-leap*8,'#18254e60')
+    ctx.save()
+    ctx.translate(cx,cy-leap*21);ctx.rotate((i%2?1:-1)*leap*.14)
+    token(s.player,0,0,100+leap*8,true)
+    ctx.restore()
+  })
+}
+
+export async function celebrate(s,dest,multiplier){
+  if(reduced.matches||document.hidden)return
+  const a=x(dest),b=y(dest),sign=b<200?1:-1
+  await frames(790*multiplier,t=>{
+    begin()
+    floor(s)
+    pawns({...s,player:s.last.player})
+    const rise=1-(1-t)**3,fade=clamp((1-t)*4)
+    ctx.save()
+    ctx.globalAlpha=fade
+    const halo=ctx.createRadialGradient(a,b,0,a,b,130)
+    halo.addColorStop(0,'#fffca4dd');halo.addColorStop(1,'#ffbf1100')
+    circle(ctx,a,b,130,halo)
+    ctx.beginPath();ctx.arc(a,b,24+rise*98,0,2*Math.PI)
+    ctx.strokeStyle='#fff9ab';ctx.lineWidth=9*(1-t);ctx.stroke()
+    for(let i=0;i<30;i++){
+      const angle=i*2.4,r=(56+17*(i%7))*rise
+      const u=a+Math.cos(angle)*r,v=b+Math.sin(angle)*r+55*t*t
+      star(ctx,u,v,(6+i%9)*(1-t*.58),['#ffb300','#fff','#fff86a'][i%3])
+    }
+    image(ctx,s.last.prize,a,b+sign*rise*110,60+Math.sin(t*Math.PI)*56)
+    ctx.restore()
   })
 }

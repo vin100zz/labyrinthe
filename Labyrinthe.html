@@ -94,14 +94,52 @@ dialog h2{margin-bottom:15px}
 dialog p{font-size:16px}
 dialog .versus{display:flex;justify-content:center;align-items:center;margin-bottom:12px;color:var(--gold);font:22px var(--font)}
 .versus img{width:min(14vw,62px)}
-.choices{display:flex;justify-content:center;gap:13px}
-.choices .key{width:68px}
+.playing #settings{display:none}
+.configuration .caps{font-size:16px}
+.choices{display:flex;justify-content:center;gap:9px;margin:7px 0 16px}
+.choices .key{flex:1;min-height:46px;padding-inline:1px;font-size:clamp(16px,4.7vw,20px)}
+.choices [data-count]{font-size:22px}
 .choices .key[aria-pressed=true]{border-color:#ffe34e}
-.choices .key[aria-pressed=true]:after{content:'✓';font:16px Arial}
+.configuration p.strategy{margin:-4px 0 14px;font-size:14px;color:#daefff}
+.settings,.configuration>.switch{margin:8px 0 16px;border:2px solid #142e66;border-radius:16px;background:#1a3678}
+.configuration>.switch{margin-top:-2px}
+.switch{width:100%;justify-content:space-between;font:19px var(--font);text-shadow:0 2px var(--ink);padding:4px 13px}
+.switch+.switch{border-top:1px solid #4567ab}
+.switch span{width:50px;height:28px;padding:2px;background:#586faa;border:2px solid #081d47;border-radius:20px;box-shadow:inset 0 2px 2px #17265566}
+.switch span:before{content:'';display:block;width:20px;height:20px;border-radius:50%;background:linear-gradient(white,#c8e3ff);box-shadow:0 2px #102e65;transition:transform .15s}
+.switch[aria-checked=true] span{background:#80df21}
+.switch[aria-checked=true] span:before{transform:translateX(22px)}
+@media(max-height:710px){
+ dialog.panel{max-height:96dvh;padding:14px}
+ dialog:has(.configuration) .versus{display:none}
+ .choices{margin:5px 0 12px}
+ .configuration p.strategy{margin:0 0 10px;font-size:13px}
+ dialog h2{margin-bottom:10px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ dialog:has(.configuration){width:min(95vw,700px);display:grid;grid-template-columns:1fr 1fr;gap:6px 15px;align-items:center}
+ dialog:not([open]):has(.configuration){display:none}
+ .configuration{display:contents}
+ .configuration .strategy{grid-area:3/2}
+ .configuration .caps:nth-of-type(4){grid-area:1/2}
+ .configuration .choices:has([data-level]){grid-area:2/2}
+ .configuration .caps:nth-of-type(6){grid-area:4/1}
+ .configuration .choices:has([data-quick]){grid-area:5/1}
+ .configuration>.switch{grid-area:4/2/6/3;margin:0;font-size:16px}
+ dialog:has(.configuration) .go{grid-area:6/2;min-height:46px;font-size:20px}
+ dialog:has(.configuration) .flat{margin:0 auto}
+ dialog:has(.configuration) h2,.configuration .choices{margin:0}
+ .choices .key{font-size:16px}
+}
 .portrait{width:108px;filter:drop-shadow(0 3px #14235377);margin-bottom:10px}
 .explain{text-align:left}
 #toast,#storageWarning{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(var(--nav) + 10px);background:#152f69;border:2px solid #ffdb47;border-radius:18px;padding:12px 20px;text-align:center;width:max-content;max-width:95vw;pointer-events:none;box-shadow:0 4px 12px #112a5855;font:19px var(--font)}
 #storageWarning{top:auto;bottom:6px;background:#941e3c;font-size:15px}
+body:has(#toast:not([hidden])) .smallLogo{visibility:hidden}
+#toast{left:max(12px,env(safe-area-inset-left));top:calc(var(--nav) - var(--bar)/2 - 1px);transform:translateY(-50%);padding:6px 12px;line-height:1.04;max-width:calc(100vw - 160px);color:#fff59a}
+@media(max-width:500px){
+ #toast{font-size:clamp(15px,4.6vw,18px);padding:3px 7px;border-radius:12px}
+}
 @media(max-height:740px) and (min-width:761px){
  :root{--bar:55px}
  #game{gap:12px 3vw;--size:min(58vw,max(465px,calc(100dvh - 100px)))}
@@ -117,7 +155,7 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  #scores img{width:30px}
  .score small{display:none}
 }
-@media(max-width:760px) and (orientation:portrait),(max-width:660px){
+@media(max-width:1024px) and (orientation:portrait),(max-width:660px){
  :root{--bar:56px}
  header{gap:5px;padding-inline:10px}
  header .key{min-height:44px;min-width:44px}
@@ -147,7 +185,7 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  .score small{display:none}
  .score img{width:min(9vw,38px)}
 }
-@media(max-width:760px) and (max-height:790px) and (orientation:portrait){
+@media(max-width:1024px) and (max-height:830px) and (orientation:portrait){
  #game{gap:10px;padding-block:12px}
  #rotator{display:inline-flex;vertical-align:middle;margin:0 8px 0 0;gap:7px}
  #rotator .key{width:44px}
@@ -188,8 +226,14 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  .score img{width:26px}
  .score small{display:none}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(orientation:portrait) and (max-width:760px) and (max-height:790px){
+@media(prefers-reduced-motion:no-preference){
+ .arrow[aria-pressed=true] span{animation:bob .85s ease-in-out infinite alternate}
+ #toast:not([hidden]){animation:appear .24s ease-out}
+ @keyframes bob{to{transform:rotate(var(--angle)) translateY(10%)}}
+ @keyframes appear{from{opacity:0;translate:0 -12px}}
+}
+@media(prefers-reduced-motion:reduce){*,*:before{transition:none!important}}
+@media(orientation:portrait) and (max-width:1024px) and (max-height:830px){
  #stay:not([hidden]){display:inline-flex;font-size:15px;vertical-align:middle;width:44%;margin:0 0 0 2%}
  #actions:has(#stay:not([hidden])) #action{display:inline-flex;vertical-align:middle;width:54%;padding-inline:3px;font-size:18px}
  #game{--size:min(calc(100vw - 24px),max(292px,100dvh - 350px))}
@@ -203,10 +247,14 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  #actions{padding-block:7px 10px}
  .score img{width:26px}
 }
-@media(min-width:761px) and (max-width:960px) and (orientation:portrait){
- #game{--size:calc(100vw - 340px)}
+@media(orientation:portrait) and (min-height:831px) and (max-width:1024px){
+ #game{--size:min(calc(100vw - 24px),100dvh - var(--nav) - max(13px,env(safe-area-inset-bottom)) - 395px,780px)}
+ #actions{min-height:206px;display:flex;flex-direction:column;justify-content:center}
+ #rotator{margin:0 auto 12px}
+ #hint{margin-bottom:13px}
+ #action[data-act=speed]{min-height:51px}
 }
-@media(orientation:portrait) and (max-width:760px) and (max-height:790px),(orientation:landscape) and (max-height:560px){
+@media(orientation:portrait) and (max-width:1024px) and (max-height:830px),(orientation:landscape) and (max-height:560px){
  #actions{display:grid;grid-template-columns:1fr;align-items:center;column-gap:9px}
  #actions>div:first-child{grid-column:1/-1}
  #actions:has(#rotator:not([hidden])){grid-template-columns: max-content 1fr}
@@ -214,6 +262,7 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  #actions:has(#stay:not([hidden])){grid-template-columns:1.15fr 1fr}
  #actions #rotator:not([hidden])+#action,#actions:has(#stay:not([hidden])) #action,#actions #stay:not([hidden]){display:flex;width:100%;margin:0;padding-inline:0;font-size:17px}
  #actions #stay:not([hidden]){font-size:15px}
+ #actions #action[data-act=speed]{min-height:51px}
 }
 @media (orientation:portrait) and (max-height:610px){
  #game{--size:min(calc(100vw - 24px),max(270px,100dvh - 300px));gap:7px;padding-block:8px}
@@ -230,6 +279,7 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
 <header>
   <div class="smallLogo wordmark" aria-hidden="true">Labyrinthe</div>
   <button id="offline" data-act="install" class="status"><span id="dot"></span><span id="offlineLabel">Préparation…</span></button>
+  <button class="key" id="settings" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M3 6H8M13 6H21M3 18H11M16 18H21"/><circle cx="10" cy="6" r="3"/><circle cx="14" cy="18" r="3"/></svg></button>
   <button class="key" data-act="rules" aria-label="Règles du jeu"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q16 3 12 6V21"/></svg></button>
   <button class="key" id="pause" data-act="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M7 5V19M17 5V19" stroke-width="5"/></svg></button>
 </header>
@@ -302,8 +352,11 @@ function shuffle(items,random) {
   }
   return items
 }
-function createGame(count=3,random=Math.random) {
+const levels=['Facile','Normal','Difficile']
+function createGame(count=3,random=Math.random,{difficulty=1,quick=false}={}) {
   if(![2,3,4].includes(count)) throw Error('Effectif invalide')
+  if(!levels[difficulty]||!Number.isInteger(difficulty))throw Error('Difficulté invalide')
+  const quota=quick?3:24/count
   const board=Array(49).fill(null)
   const fixed=[6,14,14,12,7,7,14,13,7,11,13,13,3,11,11,9]
   const ids=[0,2,4,6,14,16,18,20,28,30,32,34,42,44,46,48]
@@ -318,7 +371,7 @@ function createGame(count=3,random=Math.random) {
   const deck=shuffle(prizes.map((_,i)=>i),random)
   return {
     version:1,board,spare:loose[0],pawns:homes.slice(0,count),
-    decks:Array.from({length:count},()=>deck.splice(0,24/count)),
+    difficulty,quota,decks:Array.from({length:count},()=>deck.splice(0,quota)),
     player:0,turn:1,phase:'insert',blocked:-1,entry:null,selected:null,
     planned:null,last:null,winner:null
   }
@@ -368,37 +421,96 @@ function move(s,dest){
     turn:s.turn+1,entry:null,selected:null,planned:null}
 }
 
-// Le décideur ne reçoit que les données publiques et sa propre carte.
-function choose({board,spare,pawns,blocked,player,turn},goal){
+const distance=(a,b)=>b===-1?16:Math.abs(row(a)-row(b))+Math.abs(col(a)-col(b))
+const rotations=b=>[...new Set([0,1,2,3].map(n=>rotate(b,n)))]
+// Composante connexe sans construire les chemins pendant les simulations.
+function region(board,start){
+  const seen=new Set([start])
+  for(const i of seen){
+    for(let d=0;d<4;d++){
+      if(!(board[i].b & (1<<d))||(d===1&&col(i)===6)||(d===3&&col(i)===0))continue
+      const next=i+steps[d]
+      if(board[next]?.b & (1<<((d+2)%4)))seen.add(next)
+    }
+  }
+  return seen
+}
+// Évaluer toutes les ripostes du prochain joueur sur une sélection de coups.
+// Seule la fin de sa pile est publique, jamais son trésor courant.
+function forecast(candidate,goal,returning){
+  const {after,dest}=candidate
+  const me=after.player,rival=(me+1)%after.pawns.length
+  const pawns=after.pawns.slice()
+  pawns[me]=dest
+  const state={...after,pawns,phase:'insert',player:rival}
+  const variants=rotations(state.spare.b)
+  let total=0,worst=Infinity,count=0,allowsWin=false
+  for(let e=0;e<12;e++){
+    if(e===state.blocked)continue
+    for(const b of variants){
+      const reply=insert(state,e,b)
+      const theirs=region(reply.board,reply.pawns[rival])
+      if(returning&&theirs.has(homes[rival]))allowsWin=true
+      const ours=theirs.has(reply.pawns[me])?theirs:region(reply.board,reply.pawns[me])
+      const target=goal===undefined?homes[me]:reply.board.findIndex(t=>t.prize===goal)
+      const reach=!candidate.hit&&ours.has(target)?45:0
+      const score=reach+Math.min(ours.size,16)-theirs.size*1.6
+      total+=score
+      worst=Math.min(score,worst)
+      count++
+    }
+  }
+  return .6*total/count+.4*worst-(allowsWin?115:0)
+}
+function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal,returning=false){
   const state={board,spare,pawns,blocked,player,phase:'insert'}
-  const variants=new Set([0,1,2,3].map(n=>rotate(spare.b,n)))
-  let best
+  const variants=rotations(spare.b)
+  const candidates=[]
+  const rival=(player+1)%pawns.length
   for(let e=0;e<12;e++){
     if(e===blocked)continue
+    // Un débutant examine seulement quatre des douze flèches.
+    if(difficulty===0&&(e+Math.floor((turn-1)/pawns.length)+player)%3!==0)continue
     for(const b of variants){
       const after=insert(state,e,b)
       const target=goal===undefined?homes[player]:after.board.findIndex(t=>t.prize===goal)
       const routes=paths(after.board,after.pawns[player])
+      const pressure=difficulty===2?region(after.board,after.pawns[rival]).size:0
+      let best
       for(const [dest,path] of routes){
-        const dist=target===-1?16:Math.abs(row(dest)-row(target))+Math.abs(col(dest)-col(target))
+        const dist=distance(dest,target)
         // Le même tour rejoué après une fermeture donne le même résultat.
         const variation=Math.abs(Math.sin(turn*73+dest*37+e*131+b*13))*((turn%11===0)?48:7)
-        const rank=(target===dest?1000:0)-dist*16+routes.size*.7-path.length*.15+variation
-        if(!best||rank>best.rank)best={entry:e,b,dest,rank}
+        const hit=target===dest
+        const rank=(hit?(goal===undefined?5000:1000):0)-dist*16+routes.size*.7-path.length*.15+variation-pressure*.85
+        if(!best||rank>best.rank)best={entry:e,b,dest,rank,after,hit}
       }
+      candidates.push(best)
     }
   }
-  return best
+  candidates.sort((a,b)=>b.rank-a.rank)
+  let winner=candidates[0]
+  // Une manche sur cinq, privilégier la course pour éviter les blocages mutuels.
+  if(difficulty===2&&Math.floor((turn-1)/pawns.length)%5!==4){
+    // En fin de partie, vérifier aussi les défenses moins bien classées.
+    const finalists=returning?candidates:candidates.slice(0,8)
+    for(const c of finalists)c.rank+=forecast(c,goal,returning)
+    winner=finalists.reduce((best,c)=>c.rank>best.rank?c:best)
+  }
+  const {entry,b,dest,rank}=winner
+  return {entry,b,dest,rank}
 }
 function validate(s){
   if(!s||s.version!==1||!Array.isArray(s.board)||s.board.length!==49||
     !['insert','move','end'].includes(s.phase)||![2,3,4].includes(s.pawns?.length)||
-    s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined)return false
+    s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
+    (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
+    (s.quota!==undefined&&![3,24/s.pawns.length].includes(s.quota)))return false
   const tiles=[...s.board,s.spare]
   return tiles.every(t=>t&&[3,5,6,7,9,10,11,12,13,14].includes(t.b))&&
     new Set(tiles.map(t=>t.id)).size===50&&
     s.pawns.every(i=>Number.isInteger(i)&&i>=0&&i<49)&&
-    s.decks.every(d=>Array.isArray(d)&&d.every(id=>prizes[id]))
+    s.decks.every(d=>Array.isArray(d)&&d.length<=(s.quota??24/s.pawns.length)&&d.every(id=>prizes[id]))
 }
 
 let db,revision=0
@@ -439,6 +551,57 @@ function save(game){
     tx.onabort=()=>reject(stale?Error('conflict'):tx.error)
   })
 }
+
+// Préférences propres à l'appareil, indépendantes de la sauvegarde de partie.
+const prefKey='labyrinthe:preferences'
+const prefs={sound:true,haptic:true,fast:false}
+try{
+  const saved=JSON.parse(localStorage.getItem(prefKey))
+  for(const key in prefs)if(typeof saved?.[key]==='boolean')prefs[key]=saved[key]
+}catch{}
+function toggle(key){
+  if(!Object.hasOwn(prefs,key))return
+  prefs[key]=!prefs[key]
+  try{localStorage.setItem(prefKey,JSON.stringify(prefs))}catch{}
+}
+let audio
+function unlockSound(){
+  if(!prefs.sound)return
+  try{
+    audio??=new AudioContext()
+    if(audio.state==='suspended')audio.resume().catch(()=>{})
+  }catch{}
+}
+const cues={
+  tap:[[540,710,.07]],
+  turn:[[320,490,.09],[500,640,.07,.045]],
+  push:[[125,65,.28],[230,75,.12,.27]],
+  step:[[240,110,.09]],
+  found:[[659,659,.19],[831,831,.19,.085],[988,988,.22,.17],[1319,1319,.4,.26]],
+  win:[[523,523,.24],[659,659,.24,.14],[784,784,.25,.28],[1047,1047,.6,.42],[1319,1319,.45,.54]]
+}
+function cue(name,human=true){
+  if(document.hidden)return
+  if(human&&prefs.haptic&&navigator.vibrate){
+    const pulse={turn:9,push:22,found:[18,50,35],win:[30,70,30,70,70]}[name]
+    if(pulse)navigator.vibrate(pulse)
+  }
+  if(!prefs.sound||audio?.state!=='running')return
+  for(const [from,to,length,delay=0] of cues[name]){
+    const note=audio.createOscillator(),gain=audio.createGain()
+    const start=audio.currentTime+delay
+    note.type=from===to?'sine':'triangle'
+    note.frequency.setValueAtTime(from,start)
+    note.frequency.exponentialRampToValueAtTime(to,start+length)
+    gain.gain.setValueAtTime(.0001,start)
+    gain.gain.exponentialRampToValueAtTime(human ? .095 : .037,start+.009)
+    gain.gain.exponentialRampToValueAtTime(.0001,start+length)
+    note.connect(gain).connect(audio.destination)
+    note.start(start)
+    note.stop(start+length)
+  }
+}
+
 
 
 
@@ -485,16 +648,16 @@ function face(b,variant){
   g.scale(2.2,2.2)
   const sand=g.createLinearGradient(0,0,45,100)
   sand.addColorStop(0,'#fff0c1');sand.addColorStop(1,'#ffd892')
-  box(g,0,0,100,100,6,'#b67e46')
+  box(g,0,0,100,100,6,'#edc27a')
   box(g,.85,.85,98.3,98.3,6,sand)
   for(let n=0;n<9;n++){
     const a=10+(n*27+variant*9)%77,k=10+(n*49+12*variant)%83
     box(g,a,k,2+n%4,1.8,1,n%3?'#d590352c':'#fff9d6')
   }
   function block(x,w,mark){
-    box(g,x,0,w,25.8,4,'#16264c')
-    box(g,x+1.4,1.2,w-2.8,22,3.8,'#35487b')
-    box(g,x+1.5,1.4,w-3,17.4,3.5,mark?'#5279b1':'#5a80b5')
+    box(g,x,0,w,24,4,'#101d45')
+    box(g,x+1.4,1.2,w-2.8,20.5,3.8,'#24396c')
+    box(g,x+1.5,1.4,w-3,16,3.5,mark?'#4368a6':'#5075ae')
     box(g,x+3.4,2,w-6.8,3,1.5,'#91b6e1')
     if(mark)line(g,[[x+5,12],[x+9,9]],'#80a3d3',3)
     else circle(g,x+w-6,13,1.6,'#45669c')
@@ -511,11 +674,30 @@ function drawTile(g,t,cx,cy,size=100){
   g.drawImage(face(t.b,t.id%4),cx-size/2,cy-size/2,size,size)
 }
 function treasure(g,t,cx,cy,size=100){
-  if(t.prize!=null)image(g,t.prize,cx,cy,.55*size)
+  if(t.prize!=null)image(g,t.prize,cx,cy,.6*size)
 }
-function drawTray(t){
+function star(g,a,b,r,color){
+  g.beginPath()
+  for(let i=0;i<8;i++){
+    const theta=i*Math.PI/4,d=i%2?r*.35:r
+    g.lineTo(a+Math.cos(theta)*d,b+Math.sin(theta)*d)
+  }
+  g.closePath()
+  fill(g,color)
+}
+function markGoal(g,a,b){
+  box(g,a-43,b-43,86,86,18,'#ffec643d')
+  g.strokeStyle='#4b168f';g.lineWidth=12;g.stroke()
+  g.strokeStyle='#ffe547';g.lineWidth=6;g.stroke()
+  star(g,a-33,b-33,22,'#461678')
+  star(g,a-33,b-33,16,'#ffe239')
+  star(g,a-33,b-33,8,'#fff')
+}
+function drawTray(t,goal){
   trayCtx.setTransform(2,0,0,2,0,0);trayCtx.clearRect(0,0,100,100)
-  drawTile(trayCtx,t,50,50);treasure(trayCtx,t,50,50)
+  drawTile(trayCtx,t,50,50)
+  if(goal)markGoal(trayCtx,50,50)
+  treasure(trayCtx,t,50,50)
   tray.setAttribute('aria-label','Tuile en réserve'+(t.prize!=null?' · '+prizes[t.prize]:''))
 }
 function home(i,p){
@@ -538,6 +720,11 @@ function highlighter(entry){
   box(ctx,...rect,9,'#ffed551f')
   ctx.strokeStyle='#ff8b16';ctx.lineWidth=10;ctx.stroke()
   ctx.strokeStyle='#fffa71';ctx.lineWidth=5;ctx.stroke()
+  ctx.save()
+  ctx.translate(x(a),y(a));ctx.rotate(Math.floor(entry/3)*Math.PI/2)
+  line(ctx,[[-21,-81],[0,-60],[21,-81]],ink,19)
+  line(ctx,[[-21,-81],[0,-60],[21,-81]],'#fff658',10)
+  ctx.restore()
 }
 function routeLayer(s,routes,focus){
   for(const [i,route] of routes){
@@ -566,6 +753,8 @@ function floor(s,skip=[],show=()=>{}){
   s.board.forEach((t,i)=>{if(!skip.includes(i))drawTile(ctx,t,x(i),y(i))})
   homes.slice(0,s.pawns.length).forEach(home)
   show()
+  const target=objective(s,0)
+  if(target>=0&&!skip.includes(target))markGoal(ctx,x(target),y(target))
   s.board.forEach((t,i)=>{if(!skip.includes(i))treasure(ctx,t,x(i),y(i))})
 }
 function pawns(s,omit=[]){
@@ -574,18 +763,25 @@ function pawns(s,omit=[]){
     const group=s.pawns.map((v,k)=>v===i&&!omit.includes(k)?k:-1).filter(k=>k!==-1)
     const n=group.indexOf(p),stack=group.length>1,prize=s.board[i].prize!=null
     const a=stack?(n%2?23:-23):prize?-17:0
-    const b=stack?(n>1?24:-20):prize?15:0
+    const b=stack?(group.length===2?14:n>1?24:-20):prize?15:0
+    if(prize&&!stack)circle(ctx,x(i),y(i),33,'#ffdf9a')
     token(p,x(i)+a,y(i)+b,stack?57:prize?75:101,p===s.player)
-    if(prize)image(ctx,s.board[i].prize,x(i)+25,y(i)-24,44)
+    if(prize&&n===group.length-1)image(ctx,s.board[i].prize,x(i)+(stack?0:25),y(i)-(stack?28:24),44)
   })
 }
 function paint(s,interactive=true){
-  begin();drawTray(s.spare)
+  begin();drawTray(s.spare,objective(s,0)===-1)
   const human=s.player===0&&interactive
   const routes=s.phase==='move'&&human?paths(s.board,s.pawns[0]):null
   floor(s,[],()=>{
     if(s.phase==='insert'&&s.entry!==null)highlighter(s.entry)
     if(routes)routeLayer(s,routes,s.selected)
+    if(s.player&&s.phase==='move'){
+      const path=paths(s.board,s.pawns[s.player]).get(s.planned).map(i=>[x(i),y(i)])
+      line(ctx,path,ink,18);line(ctx,path,colors[s.player],10)
+      circle(ctx,x(s.planned),y(s.planned),35,ink)
+      circle(ctx,x(s.planned),y(s.planned),30,colors[s.player])
+    }
   })
   pawns(s)
   if(s.selected!==null&&routes){
@@ -601,7 +797,7 @@ function paint(s,interactive=true){
       return `<button type="button" class="arrow" data-entry="${e}" style="${pos(a,b)};--angle:${90*d}deg" aria-label="${laneName(e)}${e===s.blocked?' interdite':''}" aria-pressed="${e===s.entry}" ${e===s.blocked?'disabled':''}><span></span></button>`
     }).join('')
   }
-  if(routes)html=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
+  if(routes)html=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===objective(s,0)?'Objectif ':''}${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
   controls.innerHTML=html
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -636,11 +832,13 @@ async function slide(before,after,multiplier){
   const dx=x(lane[1])-x(first),dy=y(lane[1])-y(first)
   const moving=before.pawns.map((i,p)=>lane.includes(i)?p:-1).filter(p=>p>=0)
   controls.innerHTML=''
-  await frames(780*multiplier,t=>{
+  const goal=before.decks[0][0]
+  await frames(800*multiplier,t=>{
     begin()
-    const q=clamp((t-.18)/.62),travel=smooth(q)+.045*Math.sin(q*Math.PI*2)*-1
+    const q=clamp((t-.15)/.66),travel=smooth(q)-.105*Math.sin(q*Math.PI*2)
     const settled=clamp((t-.75)/.25)
-    floor(before,lane,()=>highlighter(after.entry))
+    floor(before,lane)
+    highlighter(after.entry)
     pawns(before,moving)
     ctx.save()
     ctx.beginPath();ctx.roundRect(2,2,side-4,side-4,24);ctx.clip()
@@ -656,7 +854,10 @@ async function slide(before,after,multiplier){
         ctx.rotate((n===-1?1-travel:travel)*-.12)
         ctx.shadowColor='#ffce32';ctx.shadowBlur=22
       }
-      drawTile(ctx,tile,0,0,100*factor);treasure(ctx,tile,0,0,100*factor)
+      ctx.scale(factor,factor)
+      drawTile(ctx,tile,0,0)
+      if(tile.prize===goal)markGoal(ctx,0,0)
+      treasure(ctx,tile,0,0)
       ctx.restore()
     }
     for(const p of moving){
@@ -671,25 +872,62 @@ async function slide(before,after,multiplier){
     if(t>.62)sparks(x(first),y(first),(t-.62)/.38)
     if(t>.68)sparks(x(last),y(last),(t-.68)/.32)
   })
-  drawTray(after.spare)
+  drawTray(after.spare,objective(after,0)===-1)
   if(!reduced.matches)tray.animate([{transform:'scale(.5) rotate(-12deg)'},{transform:'scale(1.12)'},{transform:'none'}],{duration:240})
 }
 async function walk(s,dest,multiplier){
   const route=paths(s.board,s.pawns[s.player]).get(dest)
   controls.innerHTML=''
   const length=route.length-1
-  await frames((length?Math.min(1400,190+length*115):260)*multiplier,t=>{
+  let step=-1
+  await frames((length?Math.min(1750,240+length*145):230)*multiplier,t=>{
     begin()
+    const offset=t*length,i=Math.floor(offset),a=route[i],b=route[i+1]??a
+    const u=smooth(offset-i),cx=mix(x(a),x(b),u),cy=mix(y(a),y(b),u)
     floor(s,[],()=>{
-      const points=route.map(i=>[x(i),y(i)])
-      line(ctx,points,'#fff',19);line(ctx,points,'#df1964',11)
+      const points=[[cx,cy],...route.slice(i+1).map(j=>[x(j),y(j)])]
+      line(ctx,points,s.player?ink:'#fff',19);line(ctx,points,s.player?colors[s.player]:'#df1964',11)
+      for(let j=Math.max(0,i-2);j<=i;j++){
+        star(ctx,x(route[j]),y(route[j]),15-(offset-j)*4,'#fff')
+      }
     })
     pawns(s,[s.player])
-    const offset=t*length,i=Math.floor(offset),a=route[i],b=route[i+1]??a
+    if(i!==step&&length&&multiplier===1&&(length<10||i%2===0))cue('step',!s.player)
+    step=i
     const leap=Math.sin((offset-i)*Math.PI)
-    token(s.player,mix(x(a),x(b),offset-i),mix(y(a),y(b),offset-i)-leap*16,100+leap*7,true)
+    circle(ctx,cx,cy+10,33-leap*8,'#18254e60')
+    ctx.save()
+    ctx.translate(cx,cy-leap*21);ctx.rotate((i%2?1:-1)*leap*.14)
+    token(s.player,0,0,100+leap*8,true)
+    ctx.restore()
   })
 }
+
+async function celebrate(s,dest,multiplier){
+  if(reduced.matches||document.hidden)return
+  const a=x(dest),b=y(dest),sign=b<200?1:-1
+  await frames(790*multiplier,t=>{
+    begin()
+    floor(s)
+    pawns({...s,player:s.last.player})
+    const rise=1-(1-t)**3,fade=clamp((1-t)*4)
+    ctx.save()
+    ctx.globalAlpha=fade
+    const halo=ctx.createRadialGradient(a,b,0,a,b,130)
+    halo.addColorStop(0,'#fffca4dd');halo.addColorStop(1,'#ffbf1100')
+    circle(ctx,a,b,130,halo)
+    ctx.beginPath();ctx.arc(a,b,24+rise*98,0,2*Math.PI)
+    ctx.strokeStyle='#fff9ab';ctx.lineWidth=9*(1-t);ctx.stroke()
+    for(let i=0;i<30;i++){
+      const angle=i*2.4,r=(56+17*(i%7))*rise
+      const u=a+Math.cos(angle)*r,v=b+Math.sin(angle)*r+55*t*t
+      star(ctx,u,v,(6+i%9)*(1-t*.58),['#ffb300','#fff','#fff86a'][i%3])
+    }
+    image(ctx,s.last.prize,a,b+sign*rise*110,60+Math.sin(t*Math.PI)*56)
+    ctx.restore()
+  })
+}
+
 
 
 
@@ -700,12 +938,14 @@ const dialog=$('dialog')
 const btn=(a,t,c='key')=>`<button class="${c}" data-act="${a}">${t}</button>`
 const img=(id,alt='',cls='')=>`<img src="${art[id]}" alt="${alt}" class="${cls}">`
 const hero=p=>img('hero'+p,names[p])
-const compact=matchMedia('(max-height:790px) and (max-width:760px), (max-height:560px)')
+const compact=matchMedia('(max-height:830px) and (max-width:1024px) and (orientation:portrait), (max-height:560px)')
 const opponents=n=>n===2?'1 adversaire IA':(n-1)+' adversaires IA'
 const caption=(num,text)=>`<b>${num}</b>${text}`
-const countFound=(p=0)=>24/game.pawns.length-game.decks[p].length
-const progress=(p=0)=>countFound(p)+'/'+24/game.pawns.length
-let game=null, playing=false, busy=false, fast=false, timer, toastTimer, draft=4, modal='', conflict=false
+const progress=(p=0)=>(game.quota-game.decks[p].length)+'/'+game.quota
+let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', conflict=false
+let difficulty=1,quick=false
+const speedLabel=()=>prefs.fast?'Vitesse normale':'Accélérer les IA'
+const speedFactor=p=>p&&prefs.fast ? .28 : 1
 let installPrompt,offlineReady=false,registration
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
 const portable=location.protocol==='file:'
@@ -747,7 +987,7 @@ function menu(){
   const resume=game&&game.phase!=='end'
   $('new').hidden=!resume
   $('play').textContent=resume?'Reprendre':'Jouer'
-  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
+  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+levels[game.difficulty]+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
 }
 function enter(){
   playing=true
@@ -764,9 +1004,11 @@ function render(){
   $('hud').innerHTML=`<div class="turn">${hero(p)}<div><div class="caps">${end?'Fin':ai?'Tour IA':'À toi de'}</div><div class="title">${end?'Partie':ai?names[p]:'jouer !'}</div></div></div>
     <div class="quest ${title.length>9?'long':''}">${id===undefined?hero(0):img('item'+id)}<div><div class="caps">Ton objectif</div><div class="title">${title}</div></div></div>`
   $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
-  $('rotator').hidden=!push||ai
+  $('rotator').hidden=!push
+  for(const button of $('rotator').querySelectorAll('button'))button.hidden=ai
   $('stay').hidden=push||ai||end
   const action=$('action')
+  action.dataset.act=ai&&!end?'speed':'action'
   action.disabled=false
   action.classList.toggle('go',!ai||end)
   if(end){
@@ -774,19 +1016,25 @@ function render(){
     $('hint').textContent='Partie terminée'
     action.textContent='Résultats'
   }else if(ai){
-    $('step').innerHTML=caption('IA '+p+'/'+(s.pawns.length-1),names[p]+' joue')
-    $('hint').textContent=push?'Recherche du meilleur chemin…':laneName(s.entry)+' · '+coord(s.planned)
-    action.textContent=fast?'Vitesse normale':'Accélérer'
+    $('step').innerHTML=caption('IA '+p+'/'+(s.pawns.length-1),names[p]+(push?' insère une tuile':' se déplace'))
+    const steps=push?0:paths(s.board,s.pawns[p]).get(s.planned).length-1
+    $('hint').textContent=push?'Choix de la flèche…':steps===0?names[p]+' reste sur place':
+      steps+' case'+(steps>1?'s':'')+' · '+(prizes[s.board[s.planned].prize]||coord(s.planned))
+    action.textContent=speedLabel()
   }else if(push){
     $('step').innerHTML=caption('1/2','Insère la tuile')
-    $('hint').textContent=s.entry===null?'Oriente la tuile et choisis une flèche.':laneName(s.entry)
+    $('hint').textContent=s.entry===null?(objective(s)===-1?'Ton trésor est sur la tuile à insérer !':'Oriente la tuile et choisis une flèche.'):laneName(s.entry)
     action.disabled=s.entry===null
     action.textContent=compact.matches?'Insérer':'Insérer la tuile'
   }else{
-    const n=s.selected,stuck=paths(s.board,s.pawns[0]).size===1
+    const n=s.selected,routes=paths(s.board,s.pawns[0]),stuck=routes.size===1,target=objective(s)
     $('step').innerHTML=caption('2/2','Déplace ton pion')
-    $('hint').textContent=stuck?'Pas de sortie. Ton pion reste ici.':n===null?(objective(s)===-1?'Ton trésor est sorti. Prépare le prochain tour.':'Choisis une case reliée en rose.'):
-      n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
+    const hint=$('hint')
+    if(n===target)hint.textContent=id===undefined?'Retour au camp !':'Trésor en vue · '+title
+    else if(stuck)hint.textContent='Pas de sortie. Ton pion reste ici.'
+    else if(n!==null)hint.textContent=n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
+    else if(routes.has(target))hint.textContent='Ton objectif est accessible !'
+    else hint.textContent=target===-1?'Ton trésor est dans la réserve.':'Choisis une case reliée en rose.'
     action.disabled=n===null
     if(stuck)$('stay').hidden=true
     action.textContent=stuck?'Terminer mon tour':n===null?'Choisis une case':n===s.pawns[0]?'Confirmer':'Aller ici'
@@ -798,14 +1046,15 @@ function render(){
 function schedule(){
   clearTimeout(timer)
   if(!playing||busy||modal||document.hidden||game.player===0||game.phase==='end')return
-  timer=setTimeout(bot,fast?85:game.phase==='move'?410:640)
+  timer=setTimeout(bot,prefs.fast?65:game.phase==='move'?700:470)
 }
 async function transact(fn){
   if(busy||conflict)return
   busy=true
   clearTimeout(timer)
   $('targets').inert=$('rotator').inert=true
-  $('action').disabled=$('stay').disabled=true
+  $('action').disabled=$('action').dataset.act!=='speed'
+  $('stay').disabled=true
   try{await fn()}
   catch(error){console.error(error);message('Action interrompue. Vérifie le plateau.')}
   finally{
@@ -821,15 +1070,19 @@ async function pushTile(before,plan){
   next.planned=plan.dest??null
   $('hint').textContent=laneName(plan.entry)
   if(!await commit(next))return
-  await slide(before,next,before.player && fast ? .32 : 1)
+  cue('push',!before.player)
+  await slide(before,next,speedFactor(before.player))
 }
 async function movePawn(before,dest){
   const next=move(before,dest)
   if(!await commit(next))return
-  await walk(before,dest,before.player && fast ? .32 : 1)
+  await walk(before,dest,speedFactor(before.player))
+  if(next.winner===0)cue('win')
   if(next.last.prize!==null&&next.winner===null){
+    cue('found',!before.player)
     const who=before.player?names[before.player]+' · ':'Trésor trouvé · '
-    message(who+prizes[next.last.prize]+' !',fast?780:1500)
+    message(who+prizes[next.last.prize]+' !',before.player&&prefs.fast?680:1500)
+    await celebrate(next,dest,speedFactor(before.player))
   }
 }
 function bot(){
@@ -837,17 +1090,32 @@ function bot(){
   transact(async()=>{
     const s=game
     if(s.phase==='insert'){
-      const plan=choose(s,s.decks[s.player][0])
+      const rival=(s.player+1)%s.pawns.length
+      const plan=choose(s,s.decks[s.player][0],!s.decks[rival].length)
       const oriented={...s,entry:plan.entry,spare:{...s.spare,b:plan.b}}
       paint(oriented,false)
       $('hint').textContent=laneName(plan.entry)
-      await wait(fast?65:330)
+      await wait(prefs.fast?60:580)
       if(!playing||modal||document.hidden)return
       await pushTile(oriented,plan)
     }else{
       await movePawn(s,s.planned)
     }
   })
+}
+function switches(speedOnly=false){
+  const options=[['fast','Tours IA rapides']]
+  if(!speedOnly){
+    options.push(['sound','Bruitages'])
+    if(navigator.vibrate)options.push(['haptic','Vibrations'])
+  }
+  return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
+}
+function setup(){
+  draft=game?.pawns.length??4
+  difficulty=game?.difficulty??1
+  quick=game?.quota===3
+  show('setup')
 }
 function show(kind){
   clearTimeout(timer)
@@ -857,24 +1125,34 @@ function show(kind){
   const close=btn('close','Fermer','flat')
   if(kind==='setup'){
     title='Partie solo'
-    body=`<div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
-    <p>Combien d’adversaires IA ?</p>
+    body=`<div class="configuration">
+    <div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    <div class="caps">Adversaires IA</div>
     <div class="choices">${[2,3,4].map(n=>`<button data-count="${n}" class="key" aria-pressed="${n===draft}" aria-label="${opponents(n)}">${n-1}</button>`).join('')}</div>
-    <p aria-live="polite">${24/draft} trésors chacun · Tu commences</p>`
+    <div class="caps">Difficulté</div>
+    <div class="choices">${levels.map((level,i)=>`<button data-level="${i}" class="key" aria-pressed="${i===difficulty}">${level}</button>`).join('')}</div>
+    <p class="strategy" aria-live="polite">${['Les IA explorent quelques flèches.','Les IA testent toutes les insertions.','Les IA anticipent et bloquent les chemins.'][difficulty]}</p>
+    <div class="caps">Trésors par joueur</div>
+    <div class="choices">${['Classique','Rapide'].map((label,i)=>`<button data-quick="${i}" class="key" aria-pressed="${!!i===quick}">${label} · ${i?3:24/draft}</button>`).join('')}</div>
+    ${switches(true)}</div>`
     actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
+  }else if(kind==='settings'){
+    title='Réglages'
+    body=`<div class="settings">${switches()}</div>`
+    actions=btn('close','Terminé','key go')
   }else if(kind==='replace'){
     title='Remplacer la partie ?'
     body=`<p>Tu as trouvé ${progress()} trésors. La nouvelle partie remplacera ta sauvegarde.</p>`
     actions=btn('begin','Nouvelle partie','key go')+btn('close','Garder ma partie','flat')
   }else if(kind==='rules'){
     title='Comment jouer ?'
-    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA.</p>
+    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA. Ton objectif est encadré en violet et or.</p>
     <p>1. Fais pivoter la tuile. Choisis une flèche et confirme. La croix interdit d’annuler la dernière poussée. Un pion expulsé revient sur la tuile entrante.</p>
     <p>2. Choisis une case reliée en rose ou reste sur place. Tu dois terminer sur le trésor pour le récupérer. Les IA jouent ensuite.</p></div>`
     actions=btn('close','Compris','key go')
   }else if(kind==='pause'){
     title='Pause'
-    body=`<p>${opponents(game.pawns.length)} · ${progress()} trésors</p><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
+    body=`<p>${opponents(game.pawns.length)} · ${levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
     actions=btn('close','Continuer','key go')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
   }else if(kind==='end'){
     title=game.winner===0?'Victoire !':names[game.winner]+' gagne !'
@@ -901,6 +1179,7 @@ function show(kind){
   else dialog.querySelector('[aria-pressed=true], button')?.focus({preventScroll:true})
 }
 function dismiss(){
+  if(modal==='pause'&&$('action').dataset.act==='speed')$('action').textContent=speedLabel()
   modal=''
   dialog.close()
   schedule()
@@ -908,27 +1187,32 @@ function dismiss(){
 async function newGame(){
   dismiss()
   await transact(async()=>{
-    fast=false
-    if(await commit(createGame(draft)))enter()
+    if(await commit(createGame(draft,Math.random,{difficulty,quick})))enter()
   })
 }
 function act(action){
   if(action==='reload'){location.reload();return}
+  if(action==='speed'){
+    toggle('fast')
+    $('action').textContent=speedLabel()
+    schedule()
+    return
+  }
   if(busy&&action!=='pause'&&action!=='rules'&&action!=='install'&&action!=='close')return
   switch(action){
-    case 'start':if(game&&game.phase!=='end')enter();else show('setup');break
-    case 'setup':draft=game?.pawns.length||4;show('setup');break
+    case 'start':if(game&&game.phase!=='end')enter();else setup();break
+    case 'setup':setup();break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
     case 'begin':newGame();break
     case 'menu':dismiss();menu();break
     case 'close':dismiss();break
     case 'action':
       if(game.phase==='end')show('end')
-      else if(game.player){fast=!fast;render()}
       else if(game.phase==='insert'&&game.entry!==null)transact(()=>pushTile(game,{entry:game.entry,b:game.spare.b}))
       else if(game.phase==='move'&&game.selected!==null)transact(()=>movePawn(game,game.selected))
       break
     case 'left': case 'right':{
+      cue('turn')
       const angle=action==='left'?-1:1
       transact(async()=>{
         await commit({...game,spare:{...game.spare,b:rotate(game.spare.b,angle)}})
@@ -946,10 +1230,22 @@ function act(action){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b||b.disabled)return
+  const key=b.dataset.pref
+  if(key){
+    toggle(key)
+    b.setAttribute('aria-checked',String(prefs[key]))
+  }
+  unlockSound()
+  if(!['left','right','action'].includes(b.dataset.act))cue(key==='haptic'?'turn':'tap')
+  if(key)return
   if(b.dataset.act)act(b.dataset.act)
-  else if(b.hasAttribute('data-count')){
-    draft=Number(b.dataset.count);show('setup')
-    dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  else if(modal==='setup'){
+    const option=Object.keys(b.dataset)[0]
+    if(option==='count')draft=Number(b.dataset.count)
+    if(option==='level')difficulty=Number(b.dataset.level)
+    if(option==='quick')quick=b.dataset.quick==='1'
+    show('setup')
+    dialog.querySelector('[data-'+option+'][aria-pressed=true]').focus({preventScroll:true})
   }else if(!busy&&!modal&&game.player===0){
     const data=b.hasAttribute('data-entry')?{entry:Number(b.dataset.entry)}:{selected:Number(b.dataset.cell)}
     transact(()=>commit({...game,...data})).then(()=>{if(e.detail===0)$('action').focus({preventScroll:true})})
@@ -1010,7 +1306,7 @@ if(portable){
 }else prepare()
 try{
   const snapshot=await load()
-  if(snapshot&&validate(snapshot))game=snapshot
+  if(snapshot&&validate(snapshot))game={difficulty:1,quota:24/snapshot.pawns.length,...snapshot}
   else if(snapshot)warning('Sauvegarde illisible sur cet appareil.')
 }catch{warning('Sauvegarde indisponible. Garde cette page ouverte.')}
 try{

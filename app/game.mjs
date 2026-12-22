@@ -1,5 +1,6 @@
-import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move,choose,objective} from './engine.mjs'
-import {paint,slide,walk,ready} from './board.mjs'
+import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move,choose,objective,levels} from './engine.mjs'
+import {paint,slide,walk,celebrate,ready} from './board.mjs'
+import {prefs,toggle,unlockSound,cue} from './feedback.mjs'
 import {load,save} from './storage.mjs'
 
 const $=id=>document.getElementById(id)
@@ -7,12 +8,14 @@ const dialog=$('dialog')
 const btn=(a,t,c='key')=>`<button class="${c}" data-act="${a}">${t}</button>`
 const img=(id,alt='',cls='')=>`<img src="assets/${id}.webp" alt="${alt}" class="${cls}">`
 const hero=p=>img('hero'+p,names[p])
-const compact=matchMedia('(max-height:790px) and (max-width:760px), (max-height:560px)')
+const compact=matchMedia('(max-height:830px) and (max-width:1024px) and (orientation:portrait), (max-height:560px)')
 const opponents=n=>n===2?'1 adversaire IA':(n-1)+' adversaires IA'
 const caption=(num,text)=>`<b>${num}</b>${text}`
-const countFound=(p=0)=>24/game.pawns.length-game.decks[p].length
-const progress=(p=0)=>countFound(p)+'/'+24/game.pawns.length
-let game=null, playing=false, busy=false, fast=false, timer, toastTimer, draft=4, modal='', conflict=false
+const progress=(p=0)=>(game.quota-game.decks[p].length)+'/'+game.quota
+let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', conflict=false
+let difficulty=1,quick=false
+const speedLabel=()=>prefs.fast?'Vitesse normale':'Accélérer les IA'
+const speedFactor=p=>p&&prefs.fast ? .28 : 1
 let installPrompt,offlineReady=false,registration
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
 const portable=location.protocol==='file:'
@@ -54,7 +57,7 @@ function menu(){
   const resume=game&&game.phase!=='end'
   $('new').hidden=!resume
   $('play').textContent=resume?'Reprendre':'Jouer'
-  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
+  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+levels[game.difficulty]+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
 }
 function enter(){
   playing=true
@@ -71,9 +74,11 @@ function render(){
   $('hud').innerHTML=`<div class="turn">${hero(p)}<div><div class="caps">${end?'Fin':ai?'Tour IA':'À toi de'}</div><div class="title">${end?'Partie':ai?names[p]:'jouer !'}</div></div></div>
     <div class="quest ${title.length>9?'long':''}">${id===undefined?hero(0):img('item'+id)}<div><div class="caps">Ton objectif</div><div class="title">${title}</div></div></div>`
   $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
-  $('rotator').hidden=!push||ai
+  $('rotator').hidden=!push
+  for(const button of $('rotator').querySelectorAll('button'))button.hidden=ai
   $('stay').hidden=push||ai||end
   const action=$('action')
+  action.dataset.act=ai&&!end?'speed':'action'
   action.disabled=false
   action.classList.toggle('go',!ai||end)
   if(end){
@@ -81,19 +86,25 @@ function render(){
     $('hint').textContent='Partie terminée'
     action.textContent='Résultats'
   }else if(ai){
-    $('step').innerHTML=caption('IA '+p+'/'+(s.pawns.length-1),names[p]+' joue')
-    $('hint').textContent=push?'Recherche du meilleur chemin…':laneName(s.entry)+' · '+coord(s.planned)
-    action.textContent=fast?'Vitesse normale':'Accélérer'
+    $('step').innerHTML=caption('IA '+p+'/'+(s.pawns.length-1),names[p]+(push?' insère une tuile':' se déplace'))
+    const steps=push?0:paths(s.board,s.pawns[p]).get(s.planned).length-1
+    $('hint').textContent=push?'Choix de la flèche…':steps===0?names[p]+' reste sur place':
+      steps+' case'+(steps>1?'s':'')+' · '+(prizes[s.board[s.planned].prize]||coord(s.planned))
+    action.textContent=speedLabel()
   }else if(push){
     $('step').innerHTML=caption('1/2','Insère la tuile')
-    $('hint').textContent=s.entry===null?'Oriente la tuile et choisis une flèche.':laneName(s.entry)
+    $('hint').textContent=s.entry===null?(objective(s)===-1?'Ton trésor est sur la tuile à insérer !':'Oriente la tuile et choisis une flèche.'):laneName(s.entry)
     action.disabled=s.entry===null
     action.textContent=compact.matches?'Insérer':'Insérer la tuile'
   }else{
-    const n=s.selected,stuck=paths(s.board,s.pawns[0]).size===1
+    const n=s.selected,routes=paths(s.board,s.pawns[0]),stuck=routes.size===1,target=objective(s)
     $('step').innerHTML=caption('2/2','Déplace ton pion')
-    $('hint').textContent=stuck?'Pas de sortie. Ton pion reste ici.':n===null?(objective(s)===-1?'Ton trésor est sorti. Prépare le prochain tour.':'Choisis une case reliée en rose.'):
-      n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
+    const hint=$('hint')
+    if(n===target)hint.textContent=id===undefined?'Retour au camp !':'Trésor en vue · '+title
+    else if(stuck)hint.textContent='Pas de sortie. Ton pion reste ici.'
+    else if(n!==null)hint.textContent=n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
+    else if(routes.has(target))hint.textContent='Ton objectif est accessible !'
+    else hint.textContent=target===-1?'Ton trésor est dans la réserve.':'Choisis une case reliée en rose.'
     action.disabled=n===null
     if(stuck)$('stay').hidden=true
     action.textContent=stuck?'Terminer mon tour':n===null?'Choisis une case':n===s.pawns[0]?'Confirmer':'Aller ici'
@@ -105,14 +116,15 @@ function render(){
 function schedule(){
   clearTimeout(timer)
   if(!playing||busy||modal||document.hidden||game.player===0||game.phase==='end')return
-  timer=setTimeout(bot,fast?85:game.phase==='move'?410:640)
+  timer=setTimeout(bot,prefs.fast?65:game.phase==='move'?700:470)
 }
 async function transact(fn){
   if(busy||conflict)return
   busy=true
   clearTimeout(timer)
   $('targets').inert=$('rotator').inert=true
-  $('action').disabled=$('stay').disabled=true
+  $('action').disabled=$('action').dataset.act!=='speed'
+  $('stay').disabled=true
   try{await fn()}
   catch(error){console.error(error);message('Action interrompue. Vérifie le plateau.')}
   finally{
@@ -128,15 +140,19 @@ async function pushTile(before,plan){
   next.planned=plan.dest??null
   $('hint').textContent=laneName(plan.entry)
   if(!await commit(next))return
-  await slide(before,next,before.player && fast ? .32 : 1)
+  cue('push',!before.player)
+  await slide(before,next,speedFactor(before.player))
 }
 async function movePawn(before,dest){
   const next=move(before,dest)
   if(!await commit(next))return
-  await walk(before,dest,before.player && fast ? .32 : 1)
+  await walk(before,dest,speedFactor(before.player))
+  if(next.winner===0)cue('win')
   if(next.last.prize!==null&&next.winner===null){
+    cue('found',!before.player)
     const who=before.player?names[before.player]+' · ':'Trésor trouvé · '
-    message(who+prizes[next.last.prize]+' !',fast?780:1500)
+    message(who+prizes[next.last.prize]+' !',before.player&&prefs.fast?680:1500)
+    await celebrate(next,dest,speedFactor(before.player))
   }
 }
 function bot(){
@@ -144,17 +160,32 @@ function bot(){
   transact(async()=>{
     const s=game
     if(s.phase==='insert'){
-      const plan=choose(s,s.decks[s.player][0])
+      const rival=(s.player+1)%s.pawns.length
+      const plan=choose(s,s.decks[s.player][0],!s.decks[rival].length)
       const oriented={...s,entry:plan.entry,spare:{...s.spare,b:plan.b}}
       paint(oriented,false)
       $('hint').textContent=laneName(plan.entry)
-      await wait(fast?65:330)
+      await wait(prefs.fast?60:580)
       if(!playing||modal||document.hidden)return
       await pushTile(oriented,plan)
     }else{
       await movePawn(s,s.planned)
     }
   })
+}
+function switches(speedOnly=false){
+  const options=[['fast','Tours IA rapides']]
+  if(!speedOnly){
+    options.push(['sound','Bruitages'])
+    if(navigator.vibrate)options.push(['haptic','Vibrations'])
+  }
+  return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
+}
+function setup(){
+  draft=game?.pawns.length??4
+  difficulty=game?.difficulty??1
+  quick=game?.quota===3
+  show('setup')
 }
 function show(kind){
   clearTimeout(timer)
@@ -164,24 +195,34 @@ function show(kind){
   const close=btn('close','Fermer','flat')
   if(kind==='setup'){
     title='Partie solo'
-    body=`<div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
-    <p>Combien d’adversaires IA ?</p>
+    body=`<div class="configuration">
+    <div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    <div class="caps">Adversaires IA</div>
     <div class="choices">${[2,3,4].map(n=>`<button data-count="${n}" class="key" aria-pressed="${n===draft}" aria-label="${opponents(n)}">${n-1}</button>`).join('')}</div>
-    <p aria-live="polite">${24/draft} trésors chacun · Tu commences</p>`
+    <div class="caps">Difficulté</div>
+    <div class="choices">${levels.map((level,i)=>`<button data-level="${i}" class="key" aria-pressed="${i===difficulty}">${level}</button>`).join('')}</div>
+    <p class="strategy" aria-live="polite">${['Les IA explorent quelques flèches.','Les IA testent toutes les insertions.','Les IA anticipent et bloquent les chemins.'][difficulty]}</p>
+    <div class="caps">Trésors par joueur</div>
+    <div class="choices">${['Classique','Rapide'].map((label,i)=>`<button data-quick="${i}" class="key" aria-pressed="${!!i===quick}">${label} · ${i?3:24/draft}</button>`).join('')}</div>
+    ${switches(true)}</div>`
     actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
+  }else if(kind==='settings'){
+    title='Réglages'
+    body=`<div class="settings">${switches()}</div>`
+    actions=btn('close','Terminé','key go')
   }else if(kind==='replace'){
     title='Remplacer la partie ?'
     body=`<p>Tu as trouvé ${progress()} trésors. La nouvelle partie remplacera ta sauvegarde.</p>`
     actions=btn('begin','Nouvelle partie','key go')+btn('close','Garder ma partie','flat')
   }else if(kind==='rules'){
     title='Comment jouer ?'
-    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA.</p>
+    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA. Ton objectif est encadré en violet et or.</p>
     <p>1. Fais pivoter la tuile. Choisis une flèche et confirme. La croix interdit d’annuler la dernière poussée. Un pion expulsé revient sur la tuile entrante.</p>
     <p>2. Choisis une case reliée en rose ou reste sur place. Tu dois terminer sur le trésor pour le récupérer. Les IA jouent ensuite.</p></div>`
     actions=btn('close','Compris','key go')
   }else if(kind==='pause'){
     title='Pause'
-    body=`<p>${opponents(game.pawns.length)} · ${progress()} trésors</p><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
+    body=`<p>${opponents(game.pawns.length)} · ${levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
     actions=btn('close','Continuer','key go')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
   }else if(kind==='end'){
     title=game.winner===0?'Victoire !':names[game.winner]+' gagne !'
@@ -208,6 +249,7 @@ function show(kind){
   else dialog.querySelector('[aria-pressed=true], button')?.focus({preventScroll:true})
 }
 function dismiss(){
+  if(modal==='pause'&&$('action').dataset.act==='speed')$('action').textContent=speedLabel()
   modal=''
   dialog.close()
   schedule()
@@ -215,27 +257,32 @@ function dismiss(){
 async function newGame(){
   dismiss()
   await transact(async()=>{
-    fast=false
-    if(await commit(createGame(draft)))enter()
+    if(await commit(createGame(draft,Math.random,{difficulty,quick})))enter()
   })
 }
 function act(action){
   if(action==='reload'){location.reload();return}
+  if(action==='speed'){
+    toggle('fast')
+    $('action').textContent=speedLabel()
+    schedule()
+    return
+  }
   if(busy&&action!=='pause'&&action!=='rules'&&action!=='install'&&action!=='close')return
   switch(action){
-    case 'start':if(game&&game.phase!=='end')enter();else show('setup');break
-    case 'setup':draft=game?.pawns.length||4;show('setup');break
+    case 'start':if(game&&game.phase!=='end')enter();else setup();break
+    case 'setup':setup();break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
     case 'begin':newGame();break
     case 'menu':dismiss();menu();break
     case 'close':dismiss();break
     case 'action':
       if(game.phase==='end')show('end')
-      else if(game.player){fast=!fast;render()}
       else if(game.phase==='insert'&&game.entry!==null)transact(()=>pushTile(game,{entry:game.entry,b:game.spare.b}))
       else if(game.phase==='move'&&game.selected!==null)transact(()=>movePawn(game,game.selected))
       break
     case 'left': case 'right':{
+      cue('turn')
       const angle=action==='left'?-1:1
       transact(async()=>{
         await commit({...game,spare:{...game.spare,b:rotate(game.spare.b,angle)}})
@@ -253,10 +300,22 @@ function act(action){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b||b.disabled)return
+  const key=b.dataset.pref
+  if(key){
+    toggle(key)
+    b.setAttribute('aria-checked',String(prefs[key]))
+  }
+  unlockSound()
+  if(!['left','right','action'].includes(b.dataset.act))cue(key==='haptic'?'turn':'tap')
+  if(key)return
   if(b.dataset.act)act(b.dataset.act)
-  else if(b.hasAttribute('data-count')){
-    draft=Number(b.dataset.count);show('setup')
-    dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  else if(modal==='setup'){
+    const option=Object.keys(b.dataset)[0]
+    if(option==='count')draft=Number(b.dataset.count)
+    if(option==='level')difficulty=Number(b.dataset.level)
+    if(option==='quick')quick=b.dataset.quick==='1'
+    show('setup')
+    dialog.querySelector('[data-'+option+'][aria-pressed=true]').focus({preventScroll:true})
   }else if(!busy&&!modal&&game.player===0){
     const data=b.hasAttribute('data-entry')?{entry:Number(b.dataset.entry)}:{selected:Number(b.dataset.cell)}
     transact(()=>commit({...game,...data})).then(()=>{if(e.detail===0)$('action').focus({preventScroll:true})})
@@ -317,7 +376,7 @@ if(portable){
 }else prepare()
 try{
   const snapshot=await load()
-  if(snapshot&&validate(snapshot))game=snapshot
+  if(snapshot&&validate(snapshot))game={difficulty:1,quota:24/snapshot.pawns.length,...snapshot}
   else if(snapshot)warning('Sauvegarde illisible sur cet appareil.')
 }catch{warning('Sauvegarde indisponible. Garde cette page ouverte.')}
 try{

@@ -14,7 +14,7 @@ const git=(...args)=>run('git',...args)
 const gh=(...args)=>run('gh',...args)
 const api=(...args)=>JSON.parse(gh('api',...args))
 const paths=['.gitignore','.github/workflows/pages.yml','app','apercus','tests/browser.cjs',
-  'tests/engine.test.mjs','tools/portable.mjs','tools/publish.mjs','Jouer.cmd','Publier.cmd',
+  'tests/engine.test.mjs','tests/layout.cjs','tools/portable.mjs','tools/publish.mjs','Jouer.cmd','Publier.cmd',
   'package.json','server.mjs','README.md','ILLUSTRATIONS.md','ANALYSE.md','maquettes.html','Labyrinthe.html','labyrinthe-v1.zip']
 
 async function publish(){
@@ -48,7 +48,8 @@ async function publish(){
       if(!paths.includes(f)&&!/^app\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:png|webp|ttf|txt|css|html|js|mjs|webmanifest)$/.test(f)&&!/^apercus\/[a-z0-9-]+\.(png|gif)$/.test(f))throw Error('Fichier inattendu dans le commit : '+f)
     }
     const who=api('user')
-    console.log(git('-c','user.name='+who.login,'-c','user.email='+who.id+'+'+who.login+'@users.noreply.github.com','commit','-m','Publier Labyrinthe V1, jeu solo hors ligne contre 1 à 3 IA'))
+    const version=JSON.parse(readFileSync('package.json','utf8')).version
+    console.log(git('-c','user.name='+who.login,'-c','user.email='+who.id+'+'+who.login+'@users.noreply.github.com','commit','-m','Publier Labyrinthe '+version+' solo hors ligne'))
   }
   const sha=git('rev-parse','HEAD')
   git('push','-u','origin','main')

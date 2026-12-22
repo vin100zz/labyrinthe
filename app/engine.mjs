@@ -26,8 +26,11 @@ function shuffle(items,random) {
   }
   return items
 }
-export function createGame(count=3,random=Math.random) {
+export const levels=['Facile','Normal','Difficile']
+export function createGame(count=3,random=Math.random,{difficulty=1,quick=false}={}) {
   if(![2,3,4].includes(count)) throw Error('Effectif invalide')
+  if(!levels[difficulty]||!Number.isInteger(difficulty))throw Error('Difficulté invalide')
+  const quota=quick?3:24/count
   const board=Array(49).fill(null)
   const fixed=[6,14,14,12,7,7,14,13,7,11,13,13,3,11,11,9]
   const ids=[0,2,4,6,14,16,18,20,28,30,32,34,42,44,46,48]
@@ -42,7 +45,7 @@ export function createGame(count=3,random=Math.random) {
   const deck=shuffle(prizes.map((_,i)=>i),random)
   return {
     version:1,board,spare:loose[0],pawns:homes.slice(0,count),
-    decks:Array.from({length:count},()=>deck.splice(0,24/count)),
+    difficulty,quota,decks:Array.from({length:count},()=>deck.splice(0,quota)),
     player:0,turn:1,phase:'insert',blocked:-1,entry:null,selected:null,
     planned:null,last:null,winner:null
   }
@@ -92,35 +95,94 @@ export function move(s,dest){
     turn:s.turn+1,entry:null,selected:null,planned:null}
 }
 
-// Le décideur ne reçoit que les données publiques et sa propre carte.
-export function choose({board,spare,pawns,blocked,player,turn},goal){
+const distance=(a,b)=>b===-1?16:Math.abs(row(a)-row(b))+Math.abs(col(a)-col(b))
+const rotations=b=>[...new Set([0,1,2,3].map(n=>rotate(b,n)))]
+// Composante connexe sans construire les chemins pendant les simulations.
+function region(board,start){
+  const seen=new Set([start])
+  for(const i of seen){
+    for(let d=0;d<4;d++){
+      if(!(board[i].b & (1<<d))||(d===1&&col(i)===6)||(d===3&&col(i)===0))continue
+      const next=i+steps[d]
+      if(board[next]?.b & (1<<((d+2)%4)))seen.add(next)
+    }
+  }
+  return seen
+}
+// Évaluer toutes les ripostes du prochain joueur sur une sélection de coups.
+// Seule la fin de sa pile est publique, jamais son trésor courant.
+function forecast(candidate,goal,returning){
+  const {after,dest}=candidate
+  const me=after.player,rival=(me+1)%after.pawns.length
+  const pawns=after.pawns.slice()
+  pawns[me]=dest
+  const state={...after,pawns,phase:'insert',player:rival}
+  const variants=rotations(state.spare.b)
+  let total=0,worst=Infinity,count=0,allowsWin=false
+  for(let e=0;e<12;e++){
+    if(e===state.blocked)continue
+    for(const b of variants){
+      const reply=insert(state,e,b)
+      const theirs=region(reply.board,reply.pawns[rival])
+      if(returning&&theirs.has(homes[rival]))allowsWin=true
+      const ours=theirs.has(reply.pawns[me])?theirs:region(reply.board,reply.pawns[me])
+      const target=goal===undefined?homes[me]:reply.board.findIndex(t=>t.prize===goal)
+      const reach=!candidate.hit&&ours.has(target)?45:0
+      const score=reach+Math.min(ours.size,16)-theirs.size*1.6
+      total+=score
+      worst=Math.min(score,worst)
+      count++
+    }
+  }
+  return .6*total/count+.4*worst-(allowsWin?115:0)
+}
+export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal,returning=false){
   const state={board,spare,pawns,blocked,player,phase:'insert'}
-  const variants=new Set([0,1,2,3].map(n=>rotate(spare.b,n)))
-  let best
+  const variants=rotations(spare.b)
+  const candidates=[]
+  const rival=(player+1)%pawns.length
   for(let e=0;e<12;e++){
     if(e===blocked)continue
+    // Un débutant examine seulement quatre des douze flèches.
+    if(difficulty===0&&(e+Math.floor((turn-1)/pawns.length)+player)%3!==0)continue
     for(const b of variants){
       const after=insert(state,e,b)
       const target=goal===undefined?homes[player]:after.board.findIndex(t=>t.prize===goal)
       const routes=paths(after.board,after.pawns[player])
+      const pressure=difficulty===2?region(after.board,after.pawns[rival]).size:0
+      let best
       for(const [dest,path] of routes){
-        const dist=target===-1?16:Math.abs(row(dest)-row(target))+Math.abs(col(dest)-col(target))
+        const dist=distance(dest,target)
         // Le même tour rejoué après une fermeture donne le même résultat.
         const variation=Math.abs(Math.sin(turn*73+dest*37+e*131+b*13))*((turn%11===0)?48:7)
-        const rank=(target===dest?1000:0)-dist*16+routes.size*.7-path.length*.15+variation
-        if(!best||rank>best.rank)best={entry:e,b,dest,rank}
+        const hit=target===dest
+        const rank=(hit?(goal===undefined?5000:1000):0)-dist*16+routes.size*.7-path.length*.15+variation-pressure*.85
+        if(!best||rank>best.rank)best={entry:e,b,dest,rank,after,hit}
       }
+      candidates.push(best)
     }
   }
-  return best
+  candidates.sort((a,b)=>b.rank-a.rank)
+  let winner=candidates[0]
+  // Une manche sur cinq, privilégier la course pour éviter les blocages mutuels.
+  if(difficulty===2&&Math.floor((turn-1)/pawns.length)%5!==4){
+    // En fin de partie, vérifier aussi les défenses moins bien classées.
+    const finalists=returning?candidates:candidates.slice(0,8)
+    for(const c of finalists)c.rank+=forecast(c,goal,returning)
+    winner=finalists.reduce((best,c)=>c.rank>best.rank?c:best)
+  }
+  const {entry,b,dest,rank}=winner
+  return {entry,b,dest,rank}
 }
 export function validate(s){
   if(!s||s.version!==1||!Array.isArray(s.board)||s.board.length!==49||
     !['insert','move','end'].includes(s.phase)||![2,3,4].includes(s.pawns?.length)||
-    s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined)return false
+    s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
+    (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
+    (s.quota!==undefined&&![3,24/s.pawns.length].includes(s.quota)))return false
   const tiles=[...s.board,s.spare]
   return tiles.every(t=>t&&[3,5,6,7,9,10,11,12,13,14].includes(t.b))&&
     new Set(tiles.map(t=>t.id)).size===50&&
     s.pawns.every(i=>Number.isInteger(i)&&i>=0&&i<49)&&
-    s.decks.every(d=>Array.isArray(d)&&d.every(id=>prizes[id]))
+    s.decks.every(d=>Array.isArray(d)&&d.length<=(s.quota??24/s.pawns.length)&&d.every(id=>prizes[id]))
 }

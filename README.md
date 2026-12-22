@@ -2,9 +2,21 @@
 
 [**Jouer sur GitHub Pages**](https://vin100zz.github.io/labyrinthe/)
 
-**V1 solo.** Un joueur humain, de 1 à 3 IA locales et 24 trésors. Le jeu fonctionne sans compte. Aucune ressource externe ne participe à une partie.
+**V1.2 solo.** Un joueur humain, de 1 à 3 IA locales et 24 trésors sur les tuiles. Le jeu fonctionne sans compte. Aucune ressource externe ne participe à une partie.
 
-[Animation d’insertion](apercus/insertion-v1.gif) · [Vue ordinateur](apercus/v1-ordinateur.png) · [Illustrations](apercus/illustrations.png)
+[Partie solo](apercus/v12-solo.png) · [Plateau sur téléphone](apercus/v12-mobile.png) · [Illustrations](apercus/illustrations.png)
+
+## Nouveautés des versions 1.1 et 1.2
+
+L’objectif est encadré de violet et d’or, même sur la tuile de réserve. Le chemin de chaque IA apparaît dans sa couleur avant le déplacement. Une animation et un accord accompagnent la collecte. Depuis les réglages de l’accueil ou la pause, on peut couper les bruitages et les vibrations, si le navigateur les prend en charge. Ces choix et la vitesse des IA restent enregistrés localement quand le navigateur le permet.
+
+La partie **rapide** distribue trois objectifs à chacun, quel que soit le nombre d’adversaires. Les autres trésors restent sur le plateau. Le format **classique** distribue les 24 cartes. Dans les deux cas, il faut rentrer au camp pour gagner.
+
+- **Facile** explore une partie des flèches disponibles.
+- **Normal** compare toutes les insertions et rotations possibles.
+- **Difficile** simule les réponses du joueur suivant, limite ses chemins et peut l’empêcher de rentrer au camp. L’IA connaît uniquement sa carte et les informations publiques.
+
+Les parties enregistrées avec la V1 reprennent en mode classique au niveau normal.
 
 ## Jouer sur ce PC
 
@@ -30,10 +42,10 @@ Le [workflow GitHub Pages](.github/workflows/pages.yml) teste le moteur à chaqu
 
 ## Une partie
 
-1. Choisir le nombre d’IA. Le pion vert joue en premier depuis le coin inférieur gauche. Les piles contiennent 12, 8 ou 6 objectifs par participant.
+1. Choisir le nombre d’IA, la difficulté et le format. Le pion vert joue en premier depuis le coin inférieur gauche. En classique, les piles contiennent 12, 8 ou 6 objectifs par participant.
 2. Orienter la réserve, choisir une flèche et confirmer. La croix interdit d’inverser la poussée précédente. Une tuile peut emporter plusieurs pions qui reviennent sur la tuile entrante.
 3. Choisir une case reliée en rose, vérifier la destination puis confirmer. On peut rester sur place. Atteindre la carte demandée en fin de mouvement fait progresser la pile. Si le trésor est dans la réserve, il faudra attendre son retour.
-4. Suivre les mouvements des IA ou les accélérer. Après le dernier trésor, rallier son point de départ avant les autres. Le mode anniversaire avec événements reste hors V1.
+4. Suivre les mouvements des IA ou les accélérer. Après le dernier trésor, rallier son point de départ avant les autres.
 
 Au clavier, les flèches parcourent les choix possibles, Entrée active un bouton, R et Maj+R tournent la tuile et Échap ouvre la pause. La préférence système de réduction des animations est respectée.
 
@@ -45,7 +57,8 @@ Changer d’origine, de navigateur ou d’appareil ne transfère pas la sauvegar
 
 ## Vérification
 
-- `npm test` exécute les tests du moteur, dont 90 parties complètes simulées.
+- `npm test` exécute les tests du moteur, dont 90 parties classiques et 45 parties rapides.
+- `node tests/layout.cjs` vérifie onze formats d’écran sous Chrome avec Playwright, la collecte d’un trésor et le démarrage du fichier autonome.
 - `node tools/portable.mjs` régénère le fichier autonome à partir de la version jouable.
 - `node tests/browser.cjs` utilise Playwright et Chrome, dans un profil temporaire distinct. Installer Playwright côté développement si nécessaire. Le test ouvre un serveur sur le port 4362, vérifie le manifeste et les critères d’installation, coupe le réseau, rouvre l’application pendant le déplacement humain et celui d’une IA, finit la partie et en crée de nouvelles.
 - Les essais automatisés sur Chrome desktop ne remplacent pas un essai d’installation physique sur Android et iOS.
