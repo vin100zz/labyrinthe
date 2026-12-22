@@ -1,0 +1,6 @@
+node_modules/
+tests/pw-*/
+tests/chrome-temp/
+tests/rendus-temporaires/
+test-*.png
+*.log

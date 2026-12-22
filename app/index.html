@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#164495">
+<meta name="description" content="Explore les couloirs mobiles du labyrinthe et retrouve tes trésors face à 1 à 3 IA. Jeu solo hors ligne.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/lilita.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<title>Labyrinthe • Chasse aux trésors</title>
+</head>
+<body>
+<header>
+  <div class="smallLogo wordmark" aria-hidden="true">Labyrinthe</div>
+  <button id="offline" data-act="install" class="status"><span id="dot"></span><span id="offlineLabel">Préparation…</span></button>
+  <button class="key" data-act="rules" aria-label="Règles du jeu"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q16 3 12 6V21"/></svg></button>
+  <button class="key" id="pause" data-act="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M7 5V19M17 5V19" stroke-width="5"/></svg></button>
+</header>
+<main id="home">
+  <h1 class="wordmark">Labyrinthe</h1>
+  <div class="party" aria-hidden="true">
+   <img src="assets/hero2.webp" alt=""><img src="assets/hero3.webp" alt=""><img src="assets/hero1.webp" alt=""><img src="assets/hero0.webp" alt="">
+  </div>
+  <section class="panel homeBox">
+    <h2 class="caps">Aventure solo</h2>
+    <p id="subtitle">Chargement…</p>
+    <button id="play" class="key go" data-act="start" disabled>Jouer</button>
+    <button id="new" class="key" data-act="setup" hidden>Nouvelle partie</button>
+  </section>
+  <button data-act="install" class="installer" id="installHome">Installer le jeu</button>
+</main>
+<main id="game" hidden>
+  <section id="hud"></section>
+  <div id="board" aria-label="Plateau de sept cases sur sept">
+    <canvas id="tiles" width="1592" height="1592"></canvas>
+    <div id="targets"></div>
+  </div>
+  <section id="actions" class="panel">
+    <div aria-live="polite">
+      <h2 id="step"></h2>
+      <p id="hint"></p>
+    </div>
+    <div id="rotator">
+      <button class="key" data-act="left" aria-label="Tourner à gauche">↶</button>
+      <canvas id="spare" width="200" height="200"></canvas>
+      <button class="key" data-act="right" aria-label="Tourner à droite">↷</button>
+    </div>
+    <button id="action" class="key go" data-act="action"></button>
+    <button id="stay" class="flat" data-act="stay">Rester sur place</button>
+  </section>
+  <div id="scores"></div>
+</main>
+<div id="storageWarning" role="alert" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog" class="panel"></dialog>
+<noscript>Active JavaScript pour jouer à Labyrinthe.</noscript>
+<script type="module" src="game.mjs"></script>
+</body></html>

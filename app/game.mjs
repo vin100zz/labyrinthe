@@ -1,0 +1,329 @@
+import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move,choose,objective} from './engine.mjs'
+import {paint,slide,walk,ready} from './board.mjs'
+import {load,save} from './storage.mjs'
+
+const $=id=>document.getElementById(id)
+const dialog=$('dialog')
+const btn=(a,t,c='key')=>`<button class="${c}" data-act="${a}">${t}</button>`
+const img=(id,alt='',cls='')=>`<img src="assets/${id}.webp" alt="${alt}" class="${cls}">`
+const hero=p=>img('hero'+p,names[p])
+const compact=matchMedia('(max-height:790px) and (max-width:760px), (max-height:560px)')
+const opponents=n=>n===2?'1 adversaire IA':(n-1)+' adversaires IA'
+const caption=(num,text)=>`<b>${num}</b>${text}`
+const countFound=(p=0)=>24/game.pawns.length-game.decks[p].length
+const progress=(p=0)=>countFound(p)+'/'+24/game.pawns.length
+let game=null, playing=false, busy=false, fast=false, timer, toastTimer, draft=4, modal='', conflict=false
+let installPrompt,offlineReady=false,registration
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
+const portable=location.protocol==='file:'
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+
+function warning(msg){
+  $('storageWarning').hidden=!msg
+  $('storageWarning').textContent=msg
+}
+function message(text,ms=1550){
+  clearTimeout(toastTimer)
+  $('toast').hidden=!text
+  $('toast').textContent=text
+  if(text)toastTimer=setTimeout(()=>$('toast').hidden=true,ms)
+}
+async function commit(next){
+  if(conflict)return false
+  game=next
+  try{
+    await save(next)
+    warning('')
+  }catch(error){
+    if(error?.message==='conflict'){
+      conflict=true
+      show('conflict')
+      return false
+    }
+    warning('Sauvegarde indisponible. Garde cette page ouverte.')
+  }
+  return true
+}
+function menu(){
+  clearTimeout(timer)
+  playing=false
+  message('')
+  document.body.classList.remove('playing')
+  $('game').hidden=$('pause').hidden=true
+  $('home').hidden=false
+  const resume=game&&game.phase!=='end'
+  $('new').hidden=!resume
+  $('play').textContent=resume?'Reprendre':'Jouer'
+  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
+}
+function enter(){
+  playing=true
+  document.body.classList.add('playing')
+  $('home').hidden=true
+  $('game').hidden=$('pause').hidden=false
+  render()
+}
+function render(){
+  if(!playing||busy)return
+  clearTimeout(timer)
+  const s=game,p=s.player,ai=p!==0,end=s.phase==='end',push=s.phase==='insert'
+  const id=s.decks[0][0],title=prizes[id]||'Retour au camp'
+  $('hud').innerHTML=`<div class="turn">${hero(p)}<div><div class="caps">${end?'Fin':ai?'Tour IA':'À toi de'}</div><div class="title">${end?'Partie':ai?names[p]:'jouer !'}</div></div></div>
+    <div class="quest ${title.length>9?'long':''}">${id===undefined?hero(0):img('item'+id)}<div><div class="caps">Ton objectif</div><div class="title">${title}</div></div></div>`
+  $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
+  $('rotator').hidden=!push||ai
+  $('stay').hidden=push||ai||end
+  const action=$('action')
+  action.disabled=false
+  action.classList.toggle('go',!ai||end)
+  if(end){
+    $('step').textContent=s.winner===0?'Victoire !':names[p]+' gagne !'
+    $('hint').textContent='Partie terminée'
+    action.textContent='Résultats'
+  }else if(ai){
+    $('step').innerHTML=caption('IA '+p+'/'+(s.pawns.length-1),names[p]+' joue')
+    $('hint').textContent=push?'Recherche du meilleur chemin…':laneName(s.entry)+' · '+coord(s.planned)
+    action.textContent=fast?'Vitesse normale':'Accélérer'
+  }else if(push){
+    $('step').innerHTML=caption('1/2','Insère la tuile')
+    $('hint').textContent=s.entry===null?'Oriente la tuile et choisis une flèche.':laneName(s.entry)
+    action.disabled=s.entry===null
+    action.textContent=compact.matches?'Insérer':'Insérer la tuile'
+  }else{
+    const n=s.selected,stuck=paths(s.board,s.pawns[0]).size===1
+    $('step').innerHTML=caption('2/2','Déplace ton pion')
+    $('hint').textContent=stuck?'Pas de sortie. Ton pion reste ici.':n===null?(objective(s)===-1?'Ton trésor est sorti. Prépare le prochain tour.':'Choisis une case reliée en rose.'):
+      n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
+    action.disabled=n===null
+    if(stuck)$('stay').hidden=true
+    action.textContent=stuck?'Terminer mon tour':n===null?'Choisis une case':n===s.pawns[0]?'Confirmer':'Aller ici'
+  }
+  paint(s,!ai&&!end)
+  if(end&&!modal)show('end')
+  else if(ai)schedule()
+}
+function schedule(){
+  clearTimeout(timer)
+  if(!playing||busy||modal||document.hidden||game.player===0||game.phase==='end')return
+  timer=setTimeout(bot,fast?85:game.phase==='move'?410:640)
+}
+async function transact(fn){
+  if(busy||conflict)return
+  busy=true
+  clearTimeout(timer)
+  $('targets').inert=$('rotator').inert=true
+  $('action').disabled=$('stay').disabled=true
+  try{await fn()}
+  catch(error){console.error(error);message('Action interrompue. Vérifie le plateau.')}
+  finally{
+    busy=false
+    $('targets').inert=$('rotator').inert=false
+    $('stay').disabled=false
+    render()
+  }
+}
+async function pushTile(before,plan){
+  const next=insert(before,plan.entry,plan.b)
+  if(!before.player&&paths(next.board,next.pawns[0]).size===1)next.selected=next.pawns[0]
+  next.planned=plan.dest??null
+  $('hint').textContent=laneName(plan.entry)
+  if(!await commit(next))return
+  await slide(before,next,before.player && fast ? .32 : 1)
+}
+async function movePawn(before,dest){
+  const next=move(before,dest)
+  if(!await commit(next))return
+  await walk(before,dest,before.player && fast ? .32 : 1)
+  if(next.last.prize!==null&&next.winner===null){
+    const who=before.player?names[before.player]+' · ':'Trésor trouvé · '
+    message(who+prizes[next.last.prize]+' !',fast?780:1500)
+  }
+}
+function bot(){
+  if(!playing||modal||document.hidden||!game.player||game.phase==='end')return
+  transact(async()=>{
+    const s=game
+    if(s.phase==='insert'){
+      const plan=choose(s,s.decks[s.player][0])
+      const oriented={...s,entry:plan.entry,spare:{...s.spare,b:plan.b}}
+      paint(oriented,false)
+      $('hint').textContent=laneName(plan.entry)
+      await wait(fast?65:330)
+      if(!playing||modal||document.hidden)return
+      await pushTile(oriented,plan)
+    }else{
+      await movePawn(s,s.planned)
+    }
+  })
+}
+function show(kind){
+  clearTimeout(timer)
+  message('')
+  modal=kind
+  let body='',actions='',title=''
+  const close=btn('close','Fermer','flat')
+  if(kind==='setup'){
+    title='Partie solo'
+    body=`<div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    <p>Combien d’adversaires IA ?</p>
+    <div class="choices">${[2,3,4].map(n=>`<button data-count="${n}" class="key" aria-pressed="${n===draft}" aria-label="${opponents(n)}">${n-1}</button>`).join('')}</div>
+    <p aria-live="polite">${24/draft} trésors chacun · Tu commences</p>`
+    actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
+  }else if(kind==='replace'){
+    title='Remplacer la partie ?'
+    body=`<p>Tu as trouvé ${progress()} trésors. La nouvelle partie remplacera ta sauvegarde.</p>`
+    actions=btn('begin','Nouvelle partie','key go')+btn('close','Garder ma partie','flat')
+  }else if(kind==='rules'){
+    title='Comment jouer ?'
+    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA.</p>
+    <p>1. Fais pivoter la tuile. Choisis une flèche et confirme. La croix interdit d’annuler la dernière poussée. Un pion expulsé revient sur la tuile entrante.</p>
+    <p>2. Choisis une case reliée en rose ou reste sur place. Tu dois terminer sur le trésor pour le récupérer. Les IA jouent ensuite.</p></div>`
+    actions=btn('close','Compris','key go')
+  }else if(kind==='pause'){
+    title='Pause'
+    body=`<p>${opponents(game.pawns.length)} · ${progress()} trésors</p><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
+    actions=btn('close','Continuer','key go')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
+  }else if(kind==='end'){
+    title=game.winner===0?'Victoire !':names[game.winner]+' gagne !'
+    body=img('hero'+game.winner,'','portrait')+`<p>${game.winner===0?'Tu as':'Ton adversaire a'} retrouvé tous les trésors et rejoint le camp.</p><p>Ton score · ${progress()} trésors</p>`
+    actions=btn('setup','Rejouer','key go')+btn('menu','Accueil','flat')
+  }else if(kind==='conflict'){
+    title='Partie ouverte ailleurs'
+    body='<p>Une autre fenêtre a avancé dans la partie. Recharge pour retrouver la dernière sauvegarde.</p>'
+    actions=btn('reload','Recharger','key go')
+  }else if(kind==='install'&&portable){
+    title='Version autonome'
+    body='<p>Le jeu complet est inclus dans ce fichier. Pour installer la PWA sur ce PC, ouvre Jouer.cmd depuis le dossier du projet.</p><p>Chaque version a sa propre sauvegarde locale.</p>'
+    actions=btn('close','Compris','key go')
+  }else if(kind==='install'){
+    title=standalone()?'Mode hors ligne':'Installer le jeu'
+    body=`<p>${offlineReady?'Le jeu complet est en cache. Tu peux jouer en mode avion.':'Laisse le jeu ouvert avec une connexion jusqu’à voir « Prêt hors ligne ».'}</p>`
+    if(!standalone())body+=`<p>Sur iPhone ou iPad, ouvre le jeu dans Safari puis choisis Partager et Sur l’écran d’accueil.</p><p>Sur Android ou ordinateur, utilise Installer dans le menu du navigateur si disponible.</p>`
+    body+='<p>Après installation, ouvre le jeu connecté une première fois. Les sauvegardes restent sur cet appareil.</p>'
+    actions=(!standalone()&&installPrompt?btn('installNow','Installer','key go'):'')+(!offlineReady?btn('retry','Réessayer'):'')+close
+  }
+  dialog.innerHTML=`<h2 id="modalTitle">${title}</h2>${body}${actions}`
+  dialog.setAttribute('aria-labelledby','modalTitle')
+  if(!dialog.open)dialog.showModal()
+  else dialog.querySelector('[aria-pressed=true], button')?.focus({preventScroll:true})
+}
+function dismiss(){
+  modal=''
+  dialog.close()
+  schedule()
+}
+async function newGame(){
+  dismiss()
+  await transact(async()=>{
+    fast=false
+    if(await commit(createGame(draft)))enter()
+  })
+}
+function act(action){
+  if(action==='reload'){location.reload();return}
+  if(busy&&action!=='pause'&&action!=='rules'&&action!=='install'&&action!=='close')return
+  switch(action){
+    case 'start':if(game&&game.phase!=='end')enter();else show('setup');break
+    case 'setup':draft=game?.pawns.length||4;show('setup');break
+    case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
+    case 'begin':newGame();break
+    case 'menu':dismiss();menu();break
+    case 'close':dismiss();break
+    case 'action':
+      if(game.phase==='end')show('end')
+      else if(game.player){fast=!fast;render()}
+      else if(game.phase==='insert'&&game.entry!==null)transact(()=>pushTile(game,{entry:game.entry,b:game.spare.b}))
+      else if(game.phase==='move'&&game.selected!==null)transact(()=>movePawn(game,game.selected))
+      break
+    case 'left': case 'right':{
+      const angle=action==='left'?-1:1
+      transact(async()=>{
+        await commit({...game,spare:{...game.spare,b:rotate(game.spare.b,angle)}})
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          $('spare').animate([{transform:'rotate('+(-angle*90)+'deg)'},{transform:'rotate(0)'}],{duration:175})
+      })
+      break
+    }
+    case 'stay':transact(()=>commit({...game,selected:game.pawns[0]}));break
+    case 'installNow':installPrompt?.prompt();installPrompt=null;dismiss();break
+    case 'retry':dismiss();prepare();break
+    default:show(action)
+  }
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b||b.disabled)return
+  if(b.dataset.act)act(b.dataset.act)
+  else if(b.hasAttribute('data-count')){
+    draft=Number(b.dataset.count);show('setup')
+    dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  }else if(!busy&&!modal&&game.player===0){
+    const data=b.hasAttribute('data-entry')?{entry:Number(b.dataset.entry)}:{selected:Number(b.dataset.cell)}
+    transact(()=>commit({...game,...data})).then(()=>{if(e.detail===0)$('action').focus({preventScroll:true})})
+  }
+})
+dialog.oncancel=e=>{e.preventDefault();if(!conflict)act(modal==='end'?'menu':'close')}
+document.addEventListener('keydown',e=>{
+  if(modal||!playing||busy)return
+  if(e.key==='Escape'){show('pause');return}
+  if(!game.player&&game.phase==='insert'&&(e.key==='r'||e.key==='R'))act(e.shiftKey?'left':'right')
+  if(!e.key.startsWith('Arrow'))return
+  const buttons=[...$('targets').querySelectorAll('button:not(:disabled)')]
+  if(!buttons.length)return
+  const n=buttons.indexOf(document.activeElement)
+  const delta=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1
+  buttons[n===-1?0:(n+delta+buttons.length)%buttons.length].focus({preventScroll:true})
+  e.preventDefault()
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else schedule()})
+compact.addEventListener('change',render)
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
+window.addEventListener('appinstalled',()=>{$('installHome').hidden=true;installPrompt=null})
+async function verifyCache(){
+  const controller=navigator.serviceWorker?.controller
+  if(!controller)return
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{
+    offlineReady=e.data===true
+    $('offline').classList.toggle('ready',offlineReady)
+    $('offlineLabel').textContent=offlineReady?'Prêt hors ligne':'Cache incomplet'
+    if(modal==='install')show('install')
+    channel.port1.close()
+  }
+  controller.postMessage('check',[channel.port2])
+}
+async function prepare(){
+  try{
+    if(!('serviceWorker' in navigator))throw Error()
+    registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    if(registration.installing&&!navigator.serviceWorker.controller){
+      const installing=registration.installing
+      installing.addEventListener('statechange',()=>{
+        if(installing.state==='redundant'&&!offlineReady)$('offlineLabel').textContent='Cache incomplet'
+      })
+    }
+    await navigator.serviceWorker.ready
+    await verifyCache()
+  }catch{
+    $('offlineLabel').textContent='Hors ligne indisponible'
+  }
+}
+navigator.serviceWorker?.addEventListener('controllerchange',verifyCache)
+$('installHome').hidden=standalone()
+if(portable){
+  $('offline').classList.add('ready')
+  $('offlineLabel').textContent='Jeu hors ligne'
+  $('installHome').textContent='Comment installer la PWA ?'
+}else prepare()
+try{
+  const snapshot=await load()
+  if(snapshot&&validate(snapshot))game=snapshot
+  else if(snapshot)warning('Sauvegarde illisible sur cet appareil.')
+}catch{warning('Sauvegarde indisponible. Garde cette page ouverte.')}
+try{
+  await ready
+  menu()
+  $('play').disabled=false
+}catch{
+  $('subtitle').textContent='Images indisponibles. Reconnecte-toi et recharge la page.'
+}
