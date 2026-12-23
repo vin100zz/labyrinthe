@@ -1,8 +1,18 @@
 import test from 'node:test'
+import {boardRandom,skin} from '../app/engine.mjs'
 import assert from 'node:assert/strict'
 import {createGame,insert,move,lanes,rotate,homes,paths,choose,validate,objective,goals} from '../app/engine.mjs'
 
 const rng=seed=>()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+test('code reproductible, quota et apparences distinctes',()=>{
+ const create=()=>createGame(4,boardRandom('LAB21'),{amount:4})
+ const s=create()
+ assert.deepEqual(s,create())
+ assert.deepEqual(s.decks.map(d=>d.length),[4,4,4,4])
+ assert.notDeepEqual(s.board,createGame(4,boardRandom('LAB22')).board)
+ assert.throws(()=>createGame(4,rng(1),{amount:7}))
+ for(let c=0;c<4;c++)assert.equal(new Set([0,1,2,3].map(p=>skin(p,c))).size,4)
+})
 test('course commune, chasse libre et variantes sans adversaires',()=>{
  for(const mode of ['race','free','fog','zen','clock']){
    let s=createGame(3,rng(40),{mode})

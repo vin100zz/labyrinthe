@@ -1,6 +1,6 @@
 // Incrémenter à chaque publication. Une nouvelle version attend la fermeture des anciennes fenêtres.
 const prefix='labyrinthe:'+self.registration.scope+':'
-const cacheName=prefix+'v1.5.0'
+const cacheName=prefix+'v1.6.0'
 const files=[
   'assets/realms.webp',
   ...['music0','music1','music2','music3','music4','rush','stone','foot','clack','loot'].map(key=>'assets/'+key+'.mp3'),

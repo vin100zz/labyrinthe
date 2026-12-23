@@ -1,14 +1,15 @@
 import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move,choose,objective,levels} from './engine.mjs'
-import {paint,slide,walk,celebrate,ready} from './board.mjs'
+import {paint,slide,walk,celebrate,ready,paints} from './board.mjs'
 import {prefs,toggle,unlockSound,cue,music} from './feedback.mjs'
 import {load,save} from './storage.mjs'
-import {modes,solo,targets,goals,styles} from './engine.mjs'
+import {modes,solo,targets,goals,styles,skin,boardRandom} from './engine.mjs'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog')
 const btn=(a,t,c='key')=>`<button class="${c}" data-act="${a}">${t}</button>`
 const img=(id,alt='',cls='')=>`<img src="assets/${id}.webp" alt="${alt}" class="${cls}">`
-const hero=p=>img('hero'+p,names[p])
+const hero=p=>img('hero'+skin(p,game?.avatar),names[p])
+const previewHero=p=>img('hero'+skin(p,avatar),names[p])
 const compact=matchMedia('(max-height:830px) and (max-width:1024px) and (orientation:portrait), (max-height:560px)')
 const opponents=n=>n===1?'Solo':n===2?'1 adversaire IA':(n-1)+' adversaires IA'
 const caption=(num,text)=>`<b>${num}</b>${text}`
@@ -18,6 +19,11 @@ let difficulty=1,mode='classic'
 const worlds=['Château enchanté','Temple perdu','Forteresse de glace','Donjon volcanique','Pyramide antique']
 let theme=0
 let profiles=[0,1,2]
+let avatar=0,color=0,amount,code='',section='world'
+const quotaLimit=()=>solo(mode)?24:24/draft
+const fixedAmount=()=>['clock','express','puzzle'].includes(mode)
+const defaultAmount=()=>mode==='express'?3:solo(mode)?6:24/draft
+const codeTag=()=>game.code?`<p class="boardCode">Code du plateau <b>${game.code}</b></p>`:''
 const modeName=s=>modes[s.mode][0]
 const outcome=s=>s.winner===0?'Victoire !':s.mode==='clock'?'Temps écoulé':s.mode==='puzzle'?'Défi manqué':names[s.winner]+' gagne !'
 const timeLabel=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
@@ -223,6 +229,11 @@ function switches(speedOnly=false){
 }
 function setup(){
   theme=game?.theme??0
+  avatar=game?.avatar??0
+  color=game?.color??0
+  amount=game?.quota
+  code=''
+  section='world'
   profiles=[0,1,2].map((v,i)=>game?.profiles?.[i]??v)
   draft=game?.pawns.length>1?game.pawns.length:4
   difficulty=game?.difficulty??1
@@ -239,24 +250,31 @@ function show(kind){
   if(kind==='setup'){
     title='Partie solo'
     const alone=solo(mode)
-    const total=mode==='express'?3:alone?6:24/draft
+    const total=amount??defaultAmount()
     body=`<div class="configuration">
     <select id="mode" aria-label="Mode de jeu">${Object.entries(modes).map(([id,[label]])=>`<option value="${id}" ${id===mode?'selected':''}>${label}</option>`).join('')}</select>
     <p class="strategy">${modes[mode][1]}</p>
-    <div class="versus">${hero(0)}${alone?'':' VS '+names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    <div class="versus">${previewHero(0)}${alone?'':' VS '+names.slice(1,draft).map((_,i)=>previewHero(i+1)).join('')}</div>
     ${alone?'':`<div class="rivals">
     <div class="caps">Adversaires IA</div>
     <div class="choices">${[2,3,4].map(n=>`<button data-count="${n}" class="key" aria-pressed="${n===draft}" aria-label="${opponents(n)}">${n-1}</button>`).join('')}</div>
     <div class="caps">Difficulté</div>
     <div class="choices">${levels.map((level,i)=>`<button data-level="${i}" class="key" aria-pressed="${i===difficulty}">${level}</button>`).join('')}</div>
     ${switches(true)}</div>`}
-    <button class="customize" data-act="custom">${['clock','puzzle'].includes(mode)?'':total+' trésors · '}Personnaliser ›</button></div>`
+    <button class="customize" data-act="custom">${['clock','puzzle'].includes(mode)?'':total+' trésor'+(total>1?'s':'')+' · '}Personnaliser ›</button></div>`
     actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
   }else if(kind==='custom'){
     title='Personnaliser'
-    body=`<div class="caps">Univers</div><div class="worlds">${worlds.map((title,i)=>`<button data-world="${i}" aria-pressed="${theme===i}"><span>${title}</span></button>`).join('')}</div>`
-    if(!solo(mode)){
-      body+='<div class="caps">Style des adversaires</div>'+profiles.slice(0,draft-1).map((current,i)=>`<label class="profile">${hero(i+1)}${names[i+1]}<select data-profile="${i}">${styles.map((style,id)=>`<option value="${id}" ${current===id?'selected':''}>${style}</option>`).join('')}</select></label>`).join('')
+    body=`<div class="tabs">${[['world','Univers'],['hero','Héros'],['board','Partie']].map(([id,label])=>`<button data-tab="${id}" aria-pressed="${section===id}">${label}</button>`).join('')}</div>`
+    if(section==='world')body+=`<div class="worlds">${worlds.map((title,i)=>`<button data-world="${i}" aria-pressed="${theme===i}"><span>${title}</span></button>`).join('')}</div>`
+    if(section==='hero'){
+      body+='<div class="caps">Personnage</div><div class="picks">'+['Archer','Chevalier','Mage','Sorcier'].map((name,i)=>`<button data-avatar="${i}" aria-pressed="${avatar===i}">${img('hero'+i,name)}</button>`).join('')+'</div>'
+      body+='<div class="caps">Couleur du camp et du socle</div><div class="picks">'+['Vert','Rouge','Jaune','Bleu'].map((name,i)=>`<button data-color="${i}" aria-label="${name}" aria-pressed="${color===i}"><span style="background:${paints[i]}"></span></button>`).join('')+'</div>'
+    }
+    if(section==='board'){
+      if(!fixedAmount())body+=`<label class="field">Trésors par joueur<select id="amount">${Array.from({length:quotaLimit()},(_,i)=>`<option ${i+1===(amount??defaultAmount())?'selected':''}>${i+1}</option>`).join('')}</select></label>`
+      body+=`<label class="field">Code du plateau<input id="code" maxlength="16" value="${code}" placeholder="Aléatoire" autocomplete="off" spellcheck="false"></label><p class="strategy">Même code, même plateau initial. Lettres A à Z et chiffres.</p>`
+      if(!solo(mode))body+='<div class="caps">Style des adversaires</div>'+profiles.slice(0,draft-1).map((current,i)=>`<label class="profile">${previewHero(i+1)}${names[i+1]}<select data-profile="${i}">${styles.map((style,id)=>`<option value="${id}" ${current===id?'selected':''}>${style}</option>`).join('')}</select></label>`).join('')
     }
     actions=btn('options','Valider','key go')
   }else if(kind==='list'){
@@ -280,6 +298,7 @@ function show(kind){
   }else if(kind==='pause'){
     title='Pause'
     body=`<p>${modeName(game)} · ${solo(game.mode)?'Solo':levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
+    body+=codeTag()
     actions=btn('close','Continuer','key go')+(game.last?btn('history','Derniers coups'):'')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
   }else if(kind==='history'){
     title='Derniers coups'
@@ -290,8 +309,8 @@ function show(kind){
     const result=game.mode==='puzzle'?(game.winner===0?'Objectif atteint !':'Les deux poussées sont utilisées.') :
       game.mode==='clock'?'Fin du contre-la-montre.':game.mode==='race'?'La course est terminée.':
       (game.winner===0?'Tu as':'Ton adversaire a')+' retrouvé tous les trésors et rejoint le camp.'
-    body=img('hero'+(game.winner??0),'','portrait')+`<p>${result}</p><p>Ton score · ${progress()} trésors</p>`
-    actions=btn('setup','Rejouer','key go')+btn('menu','Accueil','flat')
+    body=img('hero'+skin(game.winner??0,game.avatar),'','portrait')+`<p>${result}</p><p>Ton score · ${progress()} trésors</p>`+codeTag()
+    actions=(game.code?btn('again','Rejouer ce plateau','key go'):'')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
   }else if(kind==='conflict'){
     title='Partie ouverte ailleurs'
     body='<p>Une autre fenêtre a avancé dans la partie. Recharge pour retrouver la dernière sauvegarde.</p>'
@@ -335,7 +354,9 @@ async function newGame(){
   playing=false
   dismiss()
   await transact(async()=>{
-    if(await commit({...createGame(draft,Math.random,{difficulty,mode}),theme,profiles:profiles.slice(0,draft-1)}))enter()
+    const seed=code||Math.floor(Math.random()*36**7).toString(36).toUpperCase().padStart(7,'0')
+    const fresh=createGame(draft,boardRandom(seed),{difficulty,mode,amount})
+    if(await commit({...fresh,theme,avatar,color,code:seed,profiles:profiles.slice(0,draft-1)}))enter()
   })
 }
 function act(action){
@@ -351,6 +372,7 @@ function act(action){
     case 'zoom':zoomBoard(!$('viewport').classList.contains('large'));break
     case 'start':if(game&&game.phase!=='end')enter();else setup();break
     case 'setup':setup();break
+    case 'again':setup();code=game.code;newGame();break
     case 'options':show('setup');break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
     case 'begin':newGame();break
@@ -430,10 +452,18 @@ function releaseTile(e){
   else render()
 }
 spareEl.onpointerup=spareEl.onlostpointercapture=releaseTile
+dialog.addEventListener('input',e=>{
+  if(e.target.id==='code'){
+    code=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16)
+    e.target.value=code
+  }
+})
 dialog.addEventListener('change',e=>{
+  if(e.target.id==='amount')amount=Number(e.target.value)
   if(e.target.hasAttribute('data-profile'))profiles[Number(e.target.dataset.profile)]=Number(e.target.value)
   if(e.target.id==='mode'){
     mode=e.target.value
+    amount=undefined
     show('setup')
     $('mode').focus({preventScroll:true})
   }
@@ -451,13 +481,20 @@ document.addEventListener('click',e=>{
   if(!['left','right','action'].includes(b.dataset.act))cue(key==='haptic'?'turn':'tap')
   if(key)return
   if(b.dataset.act)act(b.dataset.act)
-  else if(b.hasAttribute('data-world')){
-    theme=Number(b.dataset.world)
-    for(const choice of dialog.querySelectorAll('[data-world]'))choice.setAttribute('aria-pressed',String(choice===b))
+  else if(modal==='custom'){
+    if(b.dataset.tab){
+      section=b.dataset.tab
+      show('custom')
+      return
+    }
+    if(b.dataset.world)theme=Number(b.dataset.world)
+    if(b.dataset.avatar)avatar=Number(b.dataset.avatar)
+    if(b.dataset.color)color=Number(b.dataset.color)
+    for(const choice of b.parentElement.querySelectorAll('button'))choice.setAttribute('aria-pressed',String(choice===b))
   }
   else if(modal==='setup'){
     const option=Object.keys(b.dataset)[0]
-    if(option==='count')draft=Number(b.dataset.count)
+    if(option==='count'){draft=Number(b.dataset.count);amount=undefined}
     if(option==='level')difficulty=Number(b.dataset.level)
     show('setup')
     dialog.querySelector('[data-'+option+'][aria-pressed=true]').focus({preventScroll:true})

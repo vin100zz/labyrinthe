@@ -1,4 +1,4 @@
 {
- "name":"labyrinthe-solo","private":true,"version":"1.5.0",
+ "name":"labyrinthe-solo","private":true,"version":"1.6.0",
  "scripts":{"start":"node server.mjs","test":"node --test tests/engine.test.mjs"}
 }

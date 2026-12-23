@@ -1,12 +1,13 @@
 import {lanes, row, col, homes, paths, coord, laneName, prizes, objective} from './engine.mjs'
 import {cue,prefs} from './feedback.mjs'
-import {insert,targets,goals} from './engine.mjs'
+import {insert,targets,goals,skin} from './engine.mjs'
 
 const canvas=document.querySelector('#tiles'), ctx=canvas.getContext('2d')
 const tray=document.querySelector('#spare'), trayCtx=tray.getContext('2d')
 const controls=document.querySelector('#targets')
 const C=100, pad=48, side=796, ink='#14244d'
-const colors=['#68ed40','#ff4b32','#ffce21','#35b6ff']
+export const paints=['#68ed40','#ff4b32','#ffce21','#35b6ff']
+let colors=paints,avatarIndex=0
 const x=i=>pad+C*(col(i)+.5), y=i=>pad+C*(row(i)+.5)
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -121,7 +122,7 @@ function token(p,a,b,size,active){
   ctx.scale(size/100,size/100)
   if(active){circle(ctx,0,0,44,ink);circle(ctx,0,0,40,'#ffec70');circle(ctx,0,0,36,colors[p])}
   else {circle(ctx,0,0,38,ink);circle(ctx,0,0,34,colors[p])}
-  image(ctx,p+24,0,-6,84)
+  image(ctx,skin(p,avatarIndex)+24,0,-6,84)
   ctx.restore()
 }
 function highlighter(entry){
@@ -192,6 +193,8 @@ function mist(s){
 }
 export function paint(s,interactive=true){
   themeIndex=s.theme??0
+  colors=paints.map((_,p)=>paints[skin(p,s.color)])
+  avatarIndex=s.avatar??0
   begin();drawTray(s.spare,prefs.aids&&targets(s).includes(-1))
   const human=s.player===0&&interactive
   const routes=s.phase==='move'&&human?paths(s.board,s.pawns[0]):null

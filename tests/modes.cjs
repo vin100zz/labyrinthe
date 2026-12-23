@@ -24,8 +24,16 @@ process.env.TEST_GITHUB_PAGES='1'
     if(world>=0){
       if(mode==='classic')await click('[data-level="3"]')
       await act('custom')
-      if(mode==='classic')await p.selectOption('[data-profile="0"]','2')
       await click('button[data-world="'+world+'"]')
+      if(mode==='classic'){
+        await click('[data-tab="hero"]')
+        await click('[data-avatar="2"]')
+        await click('[data-color="3"]')
+        await click('[data-tab="board"]')
+        await p.selectOption('[data-profile="0"]','2')
+        await p.selectOption('#amount','4')
+        await p.fill('#code','test16')
+      }
       await act('options')
     }
     await act('launch')
@@ -54,6 +62,10 @@ process.env.TEST_GITHUB_PAGES='1'
     if(mode==='classic'){
       assert.equal(start.difficulty,3)
       assert.equal(start.profiles[0],2)
+      assert.equal(start.avatar,2)
+      assert.equal(start.color,3)
+      assert.equal(start.quota,4)
+      assert.equal(start.code,'TEST16')
       await act('zoom')
       assert(await p.locator('#viewport.large').count())
       await act('zoom')

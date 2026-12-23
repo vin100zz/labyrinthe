@@ -28,6 +28,13 @@ function shuffle(items,random) {
 }
 export const levels=['Facile','Normal','Difficile','Expert']
 export const styles=['Opportuniste','Agressive','Exploratrice']
+export const skin=(p,choice=0)=>p===0?choice:p===choice?0:p
+export function boardRandom(code){
+  if(!/^[A-Z0-9]{1,16}$/.test(code))throw Error('Code invalide')
+  let state=17
+  for(const c of code)state=(Math.imul(state,37)+c.charCodeAt(0))>>>0
+  return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
+}
 export const modes={
   classic:['Classique','Trouve tes trésors dans l’ordre et rentre au camp.'],
   express:['Express','Trois trésors dans l’ordre, puis retour au camp.'],
@@ -273,6 +280,8 @@ export function validate(s){
     !['insert','move','end'].includes(s.phase)||!(solo(s.mode)?[1]:[2,3,4]).includes(s.pawns?.length)||
     !Object.hasOwn(modes,s.mode??'classic')||
     (s.theme!==undefined&&![0,1,2,3,4].includes(s.theme))||
+    (s.code!==undefined&&!/^[A-Z0-9]{1,16}$/.test(s.code))||
+    ![s.avatar??0,s.color??0].every(i=>[0,1,2,3].includes(i))||
     (s.profiles!==undefined&&(!Array.isArray(s.profiles)||!s.profiles.every(i=>[0,1,2].includes(i))))||
     s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
     (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
