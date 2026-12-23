@@ -90,7 +90,8 @@ export function move(s,dest){
   const prize=decks[p].length&&dest===objective(s)?decks[p][0]:null
   if(prize!==null)decks[p]=decks[p].slice(1)
   const won=!decks[p].length&&dest===homes[p]
-  return {...s,pawns,decks,last:{prize,player:p,dest,entry:s.entry},
+  const last={prize,player:p,dest,entry:s.entry,route:paths(s.board,s.pawns[p]).get(dest)}
+  return {...s,pawns,decks,last,history:[last,...(s.history||[])].slice(0,s.pawns.length),
     phase:won?'end':'insert',winner:won?p:null,player:won?p:(p+1)%pawns.length,
     turn:s.turn+1,entry:null,selected:null,planned:null}
 }

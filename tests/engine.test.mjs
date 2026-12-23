@@ -28,6 +28,8 @@ test('les douze poussées, les expulsions groupées et l’interdiction du retou
    const next=move(m,lane[0])
    assert.throws(()=>insert(next,(e+6)%12))
    assert.equal(next.player,1)
+   assert.deepEqual(next.history[0].route,[lane[0]])
+   assert.equal(next.history[0].entry,e)
    for(const [i,t] of s.board.entries())if(t.id<49)assert.deepEqual(m.board[i],t)
  })
 })

@@ -225,7 +225,11 @@ function show(kind){
   }else if(kind==='pause'){
     title='Pause'
     body=`<p>${opponents(game.pawns.length)} · ${levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
-    actions=btn('close','Continuer','key go')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
+    actions=btn('close','Continuer','key go')+(game.last?btn('history','Derniers coups'):'')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
+  }else if(kind==='history'){
+    title='Derniers coups'
+    body=(game.history||[game.last]).map(m=>`<div class="moveLog">${hero(m.player)}<div><strong>${names[m.player]} · ${laneName(m.entry)}</strong><br>${m.route?.length===1?'Sur place · ':''}${(m.route||[m.dest]).map(coord).join(' → ')}${m.prize==null?'':' · '+prizes[m.prize]+' trouvé'}</div></div>`).join('')
+    actions=btn('pause','Retour')+btn('close','Continuer','flat')
   }else if(kind==='end'){
     title=game.winner===0?'Victoire !':names[game.winner]+' gagne !'
     body=img('hero'+game.winner,'','portrait')+`<p>${game.winner===0?'Tu as':'Ton adversaire a'} retrouvé tous les trésors et rejoint le camp.</p><p>Ton score · ${progress()} trésors</p>`
@@ -249,6 +253,18 @@ function show(kind){
   dialog.setAttribute('aria-labelledby','modalTitle')
   if(!dialog.open)dialog.showModal()
   else dialog.querySelector('[aria-pressed=true], button')?.focus({preventScroll:true})
+  if(kind==='end'&&game.winner===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    dialog.querySelector('.portrait').animate([{transform:'scale(.55) rotate(-17deg)'},{transform:'scale(1.22) rotate(9deg)'},{transform:'none'}],{duration:680})
+    for(let i=0;i<60;i++){
+      const piece=document.createElement('i')
+      piece.className='confetti'
+      piece.style.left=(i*37%100)+'%'
+      piece.style.background=['#f95a93','#ffde32','#67fcf5','#9dff53'][i%4]
+      dialog.append(piece)
+      const anim=piece.animate([{transform:'translateY(0)'},{transform:'translateY(280px) rotate(620deg)',opacity:0}],{delay:i*21,duration:950+(i%7)*114,fill:'both'})
+      anim.onfinish=()=>piece.remove()
+    }
+  }
 }
 function dismiss(){
   if(modal==='pause'&&$('action').dataset.act==='speed')$('action').textContent=speedLabel()

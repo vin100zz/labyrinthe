@@ -262,6 +262,10 @@ body:has(#toast:not([hidden])) .smallLogo{visibility:hidden}
  #hud .turn img,#hud .quest img{width:34px}
 }
 body:not(.playing) #zoom,#zoom[aria-pressed=true] .plus{display:none}
+.moveLog{display:flex;align-items:center;text-align:left;gap:12px;margin:12px 0;padding:10px;border-radius:12px;background:#1a3678;font-size:14px}
+.moveLog img{width:42px}
+.moveLog strong{color:var(--gold)}
+.confetti{position:absolute;top:0;width:7px;height:13px;border-radius:2px;pointer-events:none}
 #viewport{grid-area:board;min-width:0;aspect-ratio:1;width:100%}
 #viewport.large{overflow:auto;overscroll-behavior:contain;border-radius:4%;scrollbar-width:thin;background:#142b61}
 .large #board{width:175%;margin:12px}
