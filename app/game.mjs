@@ -48,6 +48,7 @@ async function commit(next){
   return true
 }
 function menu(){
+  zoomBoard(false)
   clearTimeout(timer)
   playing=false
   message('')
@@ -75,6 +76,7 @@ function render(){
     <div class="quest ${title.length>9?'long':''}">${id===undefined?hero(0):img('item'+id)}<div><div class="caps">Ton objectif</div><div class="title">${title}</div></div></div>`
   $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
   $('rotator').hidden=!push
+  $('spare').tabIndex=ai?-1:0
   for(const button of $('rotator').querySelectorAll('button'))button.hidden=ai
   $('stay').hidden=push||ai||end
   const action=$('action')
@@ -93,7 +95,7 @@ function render(){
     action.textContent=speedLabel()
   }else if(push){
     $('step').innerHTML=caption('1/2','Insère la tuile')
-    $('hint').textContent=s.entry===null?(objective(s)===-1?'Ton trésor est sur la tuile à insérer !':'Oriente la tuile et choisis une flèche.'):laneName(s.entry)
+    $('hint').textContent=s.entry===null?(objective(s)===-1?'Ton trésor est sur la tuile à insérer !':'Touche ou glisse la tuile sur une flèche.'):(prefs.preview?'Aperçu · ':'')+laneName(s.entry)
     action.disabled=s.entry===null
     action.textContent=compact.matches?'Insérer':'Insérer la tuile'
   }else{
@@ -103,8 +105,8 @@ function render(){
     if(n===target)hint.textContent=id===undefined?'Retour au camp !':'Trésor en vue · '+title
     else if(stuck)hint.textContent='Pas de sortie. Ton pion reste ici.'
     else if(n!==null)hint.textContent=n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
-    else if(routes.has(target))hint.textContent='Ton objectif est accessible !'
-    else hint.textContent=target===-1?'Ton trésor est dans la réserve.':'Choisis une case reliée en rose.'
+    else if(prefs.aids&&routes.has(target))hint.textContent='Ton objectif est accessible !'
+    else hint.textContent=target===-1?'Ton trésor est dans la réserve.':prefs.aids?'Choisis une case reliée en rose.':'Choisis une case reliée à ton pion.'
     action.disabled=n===null
     if(stuck)$('stay').hidden=true
     action.textContent=stuck?'Terminer mon tour':n===null?'Choisis une case':n===s.pawns[0]?'Confirmer':'Aller ici'
@@ -176,7 +178,7 @@ function bot(){
 function switches(speedOnly=false){
   const options=[['fast','Tours IA rapides']]
   if(!speedOnly){
-    options.push(['sound','Bruitages'])
+    options.push(['preview','Aperçu des poussées'],['aids','Aides visuelles'],['sound','Bruitages'])
     if(navigator.vibrate)options.push(['haptic','Vibrations'])
   }
   return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
@@ -252,7 +254,8 @@ function dismiss(){
   if(modal==='pause'&&$('action').dataset.act==='speed')$('action').textContent=speedLabel()
   modal=''
   dialog.close()
-  schedule()
+  if(playing&&!busy&&game.phase!=='end')render()
+  else schedule()
 }
 async function newGame(){
   dismiss()
@@ -270,6 +273,7 @@ function act(action){
   }
   if(busy&&action!=='pause'&&action!=='rules'&&action!=='install'&&action!=='close')return
   switch(action){
+    case 'zoom':zoomBoard(!$('viewport').classList.contains('large'));break
     case 'start':if(game&&game.phase!=='end')enter();else setup();break
     case 'setup':setup();break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
@@ -297,6 +301,59 @@ function act(action){
     default:show(action)
   }
 }
+function zoomBoard(on){
+  const v=$('viewport')
+  v.classList.toggle('large',on)
+  $('zoom').setAttribute('aria-pressed',String(on))
+  if(on){
+    const i=game.pawns[0]
+    v.scrollLeft=v.scrollWidth*((i%7)+1)/8-v.clientWidth/2
+    v.scrollTop=v.scrollHeight*(Math.floor(i/7)+1)/8-v.clientHeight/2
+  }
+}
+let drag=null
+const spareEl=$('spare')
+spareEl.onkeydown=e=>{
+  if(!game.player&&['Enter',' '].includes(e.key)){e.preventDefault();act('right')}
+}
+spareEl.onpointerdown=e=>{
+  if(busy||modal||game.player||game.phase!=='insert'||!e.isPrimary||e.button!==0)return
+  unlockSound()
+  spareEl.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,entry:null}
+}
+spareEl.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  if(!drag.ghost){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+    const ghost=document.createElement('canvas')
+    ghost.width=ghost.height=200
+    ghost.getContext('2d').drawImage(spareEl,0,0)
+    ghost.className='dragTile'
+    document.body.append(ghost)
+    drag.ghost=ghost
+  }
+  drag.ghost.style.left=e.clientX+'px'
+  drag.ghost.style.top=e.clientY+'px'
+  const a=document.elementFromPoint(e.clientX,e.clientY)?.closest('.arrow:not(:disabled)')
+  const entry=a?Number(a.dataset.entry):null
+  if(entry!==drag.entry){
+    drag.entry=entry
+    paint({...game,entry})
+    $('hint').textContent=a?laneName(entry):'Dépose la tuile sur une flèche.'
+  }
+}
+function releaseTile(e){
+  if(!drag||drag.id!==e.pointerId)return
+  const {entry,ghost}=drag
+  drag=null
+  ghost?.remove()
+  if(busy||modal||e.type!=='pointerup')return render()
+  if(!ghost)act('right')
+  else if(entry!==null)transact(()=>commit({...game,entry}))
+  else render()
+}
+spareEl.onpointerup=spareEl.onlostpointercapture=releaseTile
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b||b.disabled)return
@@ -317,7 +374,8 @@ document.addEventListener('click',e=>{
     show('setup')
     dialog.querySelector('[data-'+option+'][aria-pressed=true]').focus({preventScroll:true})
   }else if(!busy&&!modal&&game.player===0){
-    const data=b.hasAttribute('data-entry')?{entry:Number(b.dataset.entry)}:{selected:Number(b.dataset.cell)}
+    const entry=Number(b.dataset.entry)
+    const data=b.hasAttribute('data-entry')?{entry:entry===game.entry?null:entry}:{selected:Number(b.dataset.cell)}
     transact(()=>commit({...game,...data})).then(()=>{if(e.detail===0)$('action').focus({preventScroll:true})})
   }
 })

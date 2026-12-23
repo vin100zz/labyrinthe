@@ -1,5 +1,6 @@
 import {lanes, row, col, homes, paths, coord, laneName, prizes, objective} from './engine.mjs'
-import {cue} from './feedback.mjs'
+import {cue,prefs} from './feedback.mjs'
+import {insert} from './engine.mjs'
 
 const canvas=document.querySelector('#tiles'), ctx=canvas.getContext('2d')
 const tray=document.querySelector('#spare'), trayCtx=tray.getContext('2d')
@@ -150,7 +151,7 @@ function floor(s,skip=[],show=()=>{}){
   homes.slice(0,s.pawns.length).forEach(home)
   show()
   const target=objective(s,0)
-  if(target>=0&&!skip.includes(target))markGoal(ctx,x(target),y(target))
+  if(prefs.aids&&target>=0&&!skip.includes(target))markGoal(ctx,x(target),y(target))
   s.board.forEach((t,i)=>{if(!skip.includes(i))treasure(ctx,t,x(i),y(i))})
 }
 function pawns(s,omit=[]){
@@ -166,12 +167,16 @@ function pawns(s,omit=[]){
   })
 }
 export function paint(s,interactive=true){
-  begin();drawTray(s.spare,objective(s,0)===-1)
+  begin();drawTray(s.spare,prefs.aids&&objective(s,0)===-1)
   const human=s.player===0&&interactive
   const routes=s.phase==='move'&&human?paths(s.board,s.pawns[0]):null
-  floor(s,[],()=>{
+  const preview=human&&prefs.preview&&s.phase==='insert'&&s.entry!==null
+  const view=preview?insert(s,s.entry):s
+  const reachable=preview?paths(view.board,view.pawns[0]):routes
+  floor(view,[],()=>{
     if(s.phase==='insert'&&s.entry!==null)highlighter(s.entry)
-    if(routes)routeLayer(s,routes,s.selected)
+    if(reachable&&prefs.aids)routeLayer(view,reachable,view.selected)
+    else if(routes&&s.selected!==null)routeLayer(s,new Map([[s.selected,routes.get(s.selected)]]),s.selected)
     if(s.player&&s.phase==='move'){
       const path=paths(s.board,s.pawns[s.player]).get(s.planned).map(i=>[x(i),y(i)])
       line(ctx,path,ink,18);line(ctx,path,colors[s.player],10)
@@ -179,7 +184,7 @@ export function paint(s,interactive=true){
       circle(ctx,x(s.planned),y(s.planned),30,colors[s.player])
     }
   })
-  pawns(s)
+  pawns(view)
   if(s.selected!==null&&routes){
     const a=x(s.selected)+29,b=y(s.selected)-31
     circle(ctx,a,b,15,ink);circle(ctx,a,b,11,'#57d623')
@@ -187,13 +192,15 @@ export function paint(s,interactive=true){
   }
   const pos=(a,b)=>'left:'+a/side*100+'%;top:'+b/side*100+'%'
   let html=''
+  const goal=objective(view,0)
+  if(prefs.aids&&reachable?.has(goal))html='<span class="glint" style="'+pos(x(goal),y(goal))+'"></span>'
   if(human&&s.phase==='insert'){
-    html=lanes.map(([i],e)=>{
+    html+=lanes.map(([i],e)=>{
       const d=Math.floor(e/3),a=[x(i),side-25,x(i),25][d],b=[25,y(i),side-25,y(i)][d]
       return `<button type="button" class="arrow" data-entry="${e}" style="${pos(a,b)};--angle:${90*d}deg" aria-label="${laneName(e)}${e===s.blocked?' interdite':''}" aria-pressed="${e===s.entry}" ${e===s.blocked?'disabled':''}><span></span></button>`
     }).join('')
   }
-  if(routes)html=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===objective(s,0)?'Objectif ':''}${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
+  if(routes)html+=[...routes.keys()].map(i=>`<button class="cell" style="${pos(x(i),y(i))}" data-cell="${i}" aria-pressed="${s.selected===i}" aria-label="${coord(i)} ${prizes[s.board[i].prize]||''} ${i===goal?'Objectif ':''}${i===s.pawns[0]?'Rester ici':''}"></button>`).join('')
   controls.innerHTML=html
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')

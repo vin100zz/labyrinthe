@@ -261,3 +261,12 @@ body:has(#toast:not([hidden])) .smallLogo{visibility:hidden}
  #hud .quest.long .title{font-size:14px}
  #hud .turn img,#hud .quest img{width:34px}
 }
+body:not(.playing) #zoom,#zoom[aria-pressed=true] .plus{display:none}
+#viewport{grid-area:board;min-width:0;aspect-ratio:1;width:100%}
+#viewport.large{overflow:auto;overscroll-behavior:contain;border-radius:4%;scrollbar-width:thin;background:#142b61}
+.large #board{width:175%;margin:12px}
+#spare{touch-action:none;cursor:grab}
+.dragTile{position:fixed;z-index:15;width:64px;pointer-events:none;transform:translate(-50%,-108%) rotate(-7deg);border:3px solid var(--gold);border-radius:8px;box-shadow:0 6px 12px #112c57aa}
+.glint{position:absolute;pointer-events:none;width:12%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:20%;box-shadow:0 0 8px 3px #fff04f,inset 0 0 0 2px gold}
+@media(prefers-reduced-motion:no-preference){.glint{animation:shine .7s ease-in-out infinite alternate}@keyframes shine{from{opacity:.2}to{opacity:1;scale:1.04}}}
+@media(max-width:360px){.playing .smallLogo{font-size:5.5vw}}

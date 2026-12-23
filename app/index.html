@@ -17,6 +17,7 @@
   <div class="smallLogo wordmark" aria-hidden="true">Labyrinthe</div>
   <button id="offline" data-act="install" class="status"><span id="dot"></span><span id="offlineLabel">Préparation…</span></button>
   <button class="key" id="settings" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M3 6H8M13 6H21M3 18H11M16 18H21"/><circle cx="10" cy="6" r="3"/><circle cx="14" cy="18" r="3"/></svg></button>
+  <button class="key" id="zoom" data-act="zoom" aria-label="Zoom du plateau" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22M6 10H14"/><path class="plus" d="M10 6V14"/></svg></button>
   <button class="key" data-act="rules" aria-label="Règles du jeu"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q16 3 12 6V21"/></svg></button>
   <button class="key" id="pause" data-act="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M7 5V19M17 5V19" stroke-width="5"/></svg></button>
 </header>
@@ -35,10 +36,10 @@
 </main>
 <main id="game" hidden>
   <section id="hud"></section>
-  <div id="board" aria-label="Plateau de sept cases sur sept">
+  <div id="viewport"><div id="board" aria-label="Plateau de sept cases sur sept">
     <canvas id="tiles" width="1592" height="1592"></canvas>
     <div id="targets"></div>
-  </div>
+  </div></div>
   <section id="actions" class="panel">
     <div aria-live="polite">
       <h2 id="step"></h2>
@@ -46,7 +47,7 @@
     </div>
     <div id="rotator">
       <button class="key" data-act="left" aria-label="Tourner à gauche">↶</button>
-      <canvas id="spare" width="200" height="200"></canvas>
+      <canvas id="spare" width="200" height="200" role="button" tabindex="0" title="Toucher pour tourner ou glisser vers une flèche"></canvas>
       <button class="key" data-act="right" aria-label="Tourner à droite">↷</button>
     </div>
     <button id="action" class="key go" data-act="action"></button>

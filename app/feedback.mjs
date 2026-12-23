@@ -1,6 +1,6 @@
 // Préférences propres à l'appareil, indépendantes de la sauvegarde de partie.
 const prefKey='labyrinthe:preferences'
-export const prefs={sound:true,haptic:true,fast:false}
+export const prefs={sound:true,haptic:true,fast:false,preview:true,aids:true}
 try{
   const saved=JSON.parse(localStorage.getItem(prefKey))
   for(const key in prefs)if(typeof saved?.[key]==='boolean')prefs[key]=saved[key]
