@@ -245,6 +245,7 @@ export function validate(s){
   if(!s||s.version!==1||!Array.isArray(s.board)||s.board.length!==49||
     !['insert','move','end'].includes(s.phase)||!(solo(s.mode)?[1]:[2,3,4]).includes(s.pawns?.length)||
     !Object.hasOwn(modes,s.mode??'classic')||
+    (s.theme!==undefined&&![0,1,2,3,4].includes(s.theme))||
     s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
     (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
     (s.quota!==undefined&&(!Number.isInteger(s.quota)||s.quota<1||s.quota>24/s.pawns.length))||

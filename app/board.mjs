@@ -36,15 +36,24 @@ function image(g,s,cx,cy,size){
   g.restore()
 }
 const tileCache=new Map()
+const palettes=[
+  ['#fff0c1','#ffd892','#4368a6','#5075ae','#91b6e1','#24396c','#101d45'],
+  ['#fffac4','#e9c985','#17775e','#238560','#88e897','#164636','#122f31'],
+  ['#ffffff','#bcecff','#357ec4','#438dc7','#a1fff7','#244a91','#18265f'],
+  ['#ffe29a','#ff9650','#564166','#675073','#ff886b','#361e45','#20142a'],
+  ['#fff5b4','#ffc866','#ac5624','#b9672f','#ffbb51','#753218','#422338']
+]
+let themeIndex=0
 function face(b,variant){
-  const key=b*4+variant
+  const key=themeIndex*64+b*4+variant
   if(tileCache.has(key))return tileCache.get(key)
   const c=document.createElement('canvas')
   c.width=c.height=220
   const g=c.getContext('2d')
   g.scale(2.2,2.2)
   const sand=g.createLinearGradient(0,0,45,100)
-  sand.addColorStop(0,'#fff0c1');sand.addColorStop(1,'#ffd892')
+  const [light,dark,wall,alt,shine,shadow,border]=palettes[themeIndex]
+  sand.addColorStop(0,light);sand.addColorStop(1,dark)
   box(g,0,0,100,100,6,'#edc27a')
   box(g,.85,.85,98.3,98.3,6,sand)
   for(let n=0;n<9;n++){
@@ -52,12 +61,16 @@ function face(b,variant){
     box(g,a,k,2+n%4,1.8,1,n%3?'#d590352c':'#fff9d6')
   }
   function block(x,w,mark){
-    box(g,x,0,w,24,4,'#101d45')
-    box(g,x+1.4,1.2,w-2.8,20.5,3.8,'#24396c')
-    box(g,x+1.5,1.4,w-3,16,3.5,mark?'#4368a6':'#5075ae')
-    box(g,x+3.4,2,w-6.8,3,1.5,'#91b6e1')
-    if(mark)line(g,[[x+5,12],[x+9,9]],'#80a3d3',3)
-    else circle(g,x+w-6,13,1.6,'#45669c')
+    box(g,x,0,w,24,4,border)
+    box(g,x+1.4,1.2,w-2.8,20.5,3.8,shadow)
+    box(g,x+1.5,1.4,w-3,16,3.5,mark?wall:alt)
+    box(g,x+3.4,2,w-6.8,3,1.5,shine)
+    if(themeIndex===1&&mark)line(g,[[x+4,3],[x+9,10],[x+17,5]],'#98db4e',3)
+    else if(themeIndex===2)star(g,x+w/2,10,5,'#ceffff')
+    else if(themeIndex===3&&mark)line(g,[[x+8,4],[x+13,10],[x+8,16]],'#ff7336',2)
+    else if(themeIndex===4)line(g,[[x+6,13],[x+12,7],[x+18,13],[x+6,13]],'#fbc062',2)
+    else if(mark)line(g,[[x+5,12],[x+9,9]],shine,3)
+    else circle(g,x+w-6,13,1.6,shadow)
   }
   for(let j=0;j<4;j++){
     block(0,25.5,(variant+j)%3===1)
@@ -178,6 +191,7 @@ function mist(s){
   }
 }
 export function paint(s,interactive=true){
+  themeIndex=s.theme??0
   begin();drawTray(s.spare,prefs.aids&&targets(s).includes(-1))
   const human=s.player===0&&interactive
   const routes=s.phase==='move'&&human?paths(s.board,s.pawns[0]):null

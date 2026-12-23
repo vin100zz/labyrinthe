@@ -20,6 +20,12 @@ process.env.TEST_GITHUB_PAGES='1'
     const act=name=>click('[data-act="'+name+'"]:visible')
     await click('#play')
     await p.selectOption('#mode',mode)
+    const world=['zen','classic','clock','puzzle','free'].indexOf(mode)
+    if(world>=0){
+      await act('custom')
+      await click('button[data-world="'+world+'"]')
+      await act('options')
+    }
     await act('launch')
     await p.waitForSelector('.arrow')
     const state=()=>p.evaluate(async()=>{
@@ -27,6 +33,10 @@ process.env.TEST_GITHUB_PAGES='1'
       return load()
     })
     const start=await state()
+    if(world>=0){
+      assert.equal(start.theme,world)
+      await p.screenshot({path:'tests/rendus-temporaires/realm'+world+'.png'})
+    }
     assert.equal(start.mode,mode)
     assert.equal(start.pawns.length,['clock','zen','puzzle'].includes(mode)?1:4)
     if(mode==='free'){await act('list');await act('close')}

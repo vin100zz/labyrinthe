@@ -258,6 +258,26 @@ body:has(#toast:not([hidden])) .smallLogo{visibility:hidden}
  #hud .turn img,#hud .quest img{width:34px}
 }
 body:not(.playing) #zoom,#zoom[aria-pressed=true] .plus{display:none}
+.customize{font:18px var(--font);color:var(--gold);margin:2px auto 5px;text-shadow:0 2px var(--ink);grid-area:4/1}
+.worlds{--x:0%;--y:0%;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0 18px}
+.worlds button{position:relative;overflow:hidden;padding:0;align-items:end;min-height:84px;border-radius:14px;border:2px solid #142255;background:url(assets/realms.webp) var(--x,0%) var(--y,0%)/201% 201%;box-shadow:0 3px #152558}
+.worlds button:first-child{grid-column:span 2;background:url(assets/valley.webp) center 62%/cover}
+.worlds span{width:100%;padding:14px 0 6px;font:16px var(--font);background:linear-gradient(transparent,#101e4af5 65%);text-shadow:0 2px #121c3a}
+.worlds [aria-pressed=true]{border-color:#ffdc2f;outline:2px solid #ffdc2f}
+.worlds [aria-pressed=true]:after{content:'✓';position:absolute;right:5px;top:5px;padding:3px 6px;background:#ffe128;color:#132654;border-radius:50%}
+[data-world="2"],[data-world="4"]{--x:100%;--dx:-1}
+[data-world="3"],[data-world="4"]{--y:100%;--dy:-1}
+body[data-world]:not([data-world="0"]):before{
+ --w:max(202vw,303dvh);
+ background:linear-gradient(#1426471a,#17214e42),url(assets/realms.webp) calc(50% + var(--dx,1)*var(--w)/4) calc(50% + var(--dy,1)*var(--w)/6)/var(--w) auto no-repeat
+}
+body[data-world="1"] #board{background:linear-gradient(#42af80,#154e46)}
+body[data-world="2"] #board{background:linear-gradient(#78d9ff,#36519f)}
+body[data-world="3"] #board{background:linear-gradient(#894876,#381939)}
+body[data-world="4"] #board{background:linear-gradient(#dc8840,#6a321e)}
+@media(orientation:landscape) and (max-height:560px){
+ .customize{margin:0 auto}
+}
 dialog select,dialog input{width:100%;min-height:44px;background:#172e69;border:2px solid #80b8ff;border-radius:12px;padding:5px 12px;color:#fff;font:19px var(--font);user-select:auto}
 dialog select:focus-visible,dialog input:focus-visible{outline:2px solid var(--gold)}
 .configuration p.strategy{margin:8px 0 10px;line-height:1.2}

@@ -65,8 +65,11 @@ export function cue(name,human=true){
   }
   if(!prefs.sound||audio?.state!=='running')return
   const volume=human ? .45 : .22
-  if(name==='push')playSample('stone',volume,1.58)
-  if(name==='step')playSample('foot',volume,1.1)
+  if(name==='push'){
+    playSample(world===4?'rush':'stone',volume,[1.58,1.8,2.1,1.3,1.4][world])
+    if(world)playSample(['','clack','loot','rush','stone'][world],volume*.5,[1,.92,1.8,1.24,2][world])
+  }
+  if(name==='step')playSample('foot',volume,[1.1,.95,1.32,.82,1.18][world])
   if(name==='turn')playSample('clack',volume)
   if(name==='found')playSample('loot',volume)
   for(const [from,to,length,delay=0] of cues[name]){

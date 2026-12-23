@@ -15,6 +15,8 @@ const caption=(num,text)=>`<b>${num}</b>${text}`
 const progress=(p=0)=>(game.quota-game.decks[p].length)+'/'+game.quota
 let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', conflict=false
 let difficulty=1,mode='classic'
+const worlds=['Château enchanté','Temple perdu','Forteresse de glace','Donjon volcanique','Pyramide antique']
+let theme=0
 const modeName=s=>modes[s.mode][0]
 const outcome=s=>s.winner===0?'Victoire !':s.mode==='clock'?'Temps écoulé':s.mode==='puzzle'?'Défi manqué':names[s.winner]+' gagne !'
 const timeLabel=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
@@ -73,6 +75,7 @@ async function commit(next){
 }
 function menu(){
   music(false)
+  document.body.dataset.world=game?.theme??0
   zoomBoard(false)
   clearTimeout(timer)
   playing=false
@@ -86,7 +89,8 @@ function menu(){
   $('subtitle').textContent=resume?modeName(game)+' · '+(solo(game.mode)?opponents(1):levels[game.difficulty])+' · '+progress()+' trésors':'8 modes · En solo ou contre 1 à 3 IA'
 }
 function enter(){
-  music(true)
+  document.body.dataset.world=game.theme??0
+  music(true,game.theme)
   playing=true
   document.body.classList.add('playing')
   $('home').hidden=true
@@ -217,6 +221,7 @@ function switches(speedOnly=false){
   return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
 }
 function setup(){
+  theme=game?.theme??0
   draft=game?.pawns.length>1?game.pawns.length:4
   difficulty=game?.difficulty??1
   mode=game?.mode??'classic'
@@ -243,8 +248,12 @@ function show(kind){
     <div class="caps">Difficulté</div>
     <div class="choices">${levels.map((level,i)=>`<button data-level="${i}" class="key" aria-pressed="${i===difficulty}">${level}</button>`).join('')}</div>
     ${switches(true)}</div>`}
-    ${['clock','puzzle'].includes(mode)?'':`<p class="amount">${total} trésors${alone?'':' par joueur'}</p>`}</div>`
+    <button class="customize" data-act="custom">${['clock','puzzle'].includes(mode)?'':total+' trésors · '}Personnaliser ›</button></div>`
     actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
+  }else if(kind==='custom'){
+    title='Personnaliser'
+    body=`<div class="caps">Univers</div><div class="worlds">${worlds.map((title,i)=>`<button data-world="${i}" aria-pressed="${theme===i}"><span>${title}</span></button>`).join('')}</div>`
+    actions=btn('options','Valider','key go')
   }else if(kind==='list'){
     title='Tes trésors'
     body='<div class="allPrizes">'+game.decks[0].map(id=>'<div>'+img('item'+id)+prizes[id]+'</div>').join('')+'</div>'
@@ -321,7 +330,7 @@ async function newGame(){
   playing=false
   dismiss()
   await transact(async()=>{
-    if(await commit(createGame(draft,Math.random,{difficulty,mode})))enter()
+    if(await commit({...createGame(draft,Math.random,{difficulty,mode}),theme}))enter()
   })
 }
 function act(action){
@@ -337,6 +346,7 @@ function act(action){
     case 'zoom':zoomBoard(!$('viewport').classList.contains('large'));break
     case 'start':if(game&&game.phase!=='end')enter();else setup();break
     case 'setup':setup();break
+    case 'options':show('setup');break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
     case 'begin':newGame();break
     case 'menu':dismiss();menu();break
@@ -431,10 +441,14 @@ document.addEventListener('click',e=>{
     b.setAttribute('aria-checked',String(prefs[key]))
   }
   unlockSound()
-  if(key==='music')music(playing)
+  if(key==='music')music(playing,game?.theme)
   if(!['left','right','action'].includes(b.dataset.act))cue(key==='haptic'?'turn':'tap')
   if(key)return
   if(b.dataset.act)act(b.dataset.act)
+  else if(b.hasAttribute('data-world')){
+    theme=Number(b.dataset.world)
+    for(const choice of dialog.querySelectorAll('[data-world]'))choice.setAttribute('aria-pressed',String(choice===b))
+  }
   else if(modal==='setup'){
     const option=Object.keys(b.dataset)[0]
     if(option==='count')draft=Number(b.dataset.count)
@@ -447,7 +461,7 @@ document.addEventListener('click',e=>{
     transact(()=>commit({...game,...data})).then(()=>{if(e.detail===0)$('action').focus({preventScroll:true})})
   }
 })
-dialog.oncancel=e=>{e.preventDefault();if(!conflict)act(modal==='end'?'menu':'close')}
+dialog.oncancel=e=>{e.preventDefault();if(!conflict)act(modal==='end'?'menu':modal==='custom'?'options':'close')}
 document.addEventListener('keydown',e=>{
   if(modal||!playing||busy)return
   if(e.key==='Escape'){show('pause');return}
@@ -460,7 +474,7 @@ document.addEventListener('keydown',e=>{
   buttons[n===-1?0:(n+delta+buttons.length)%buttons.length].focus({preventScroll:true})
   e.preventDefault()
 })
-document.addEventListener('visibilitychange',()=>{music(playing);if(document.hidden){tick(true);clearTimeout(timer)}else{startClock();schedule()}})
+document.addEventListener('visibilitychange',()=>{music(playing,game?.theme);if(document.hidden){tick(true);clearTimeout(timer)}else{startClock();schedule()}})
 window.addEventListener('pagehide',()=>tick(true))
 window.addEventListener('pageshow',startClock)
 compact.addEventListener('change',render)
