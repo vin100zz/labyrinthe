@@ -75,7 +75,7 @@ export function createGame(count=3,random=Math.random,{difficulty=1,quick=false,
     state.shared=deck
     state.decks=state.decks.map(()=>deck.slice(0,quota))
   }
-  if(mode==='clock')state.remaining=300000
+  if(mode==='clock')Object.assign(state,{remaining:300000,collected:0})
   if(mode==='puzzle')state.decks=[[puzzleGoal(state,deck)]]
   return state
 }
@@ -131,10 +131,12 @@ export function move(s,dest){
       for(let i=0;i<decks.length;i++)decks[i]=shared.slice(0,decks[i].length)
     }
   }
-  const won=!decks[p].length&&(['puzzle','race','clock'].includes(s.mode)||dest===homes[p])
+  const timed=s.mode==='clock'
+  if(timed&&prize!==null)decks[p]=[...decks[p],prize]
+  const won=!decks[p].length&&(['puzzle','race'].includes(s.mode)||dest===homes[p])
   const failed=s.mode==='puzzle'&&s.turn>=2&&!won
   const last={prize,player:p,dest,entry:s.entry,route:paths(s.board,s.pawns[p]).get(dest)}
-  return {...s,...(shared?{shared}:{}),pawns,decks,last,history:[last,...(s.history||[])].slice(0,s.pawns.length),
+  return {...s,...(timed?{collected:s.collected+Number(prize!==null)}:{}),...(shared?{shared}:{}),pawns,decks,last,history:[last,...(s.history||[])].slice(0,s.pawns.length),
     phase:won||failed?'end':'insert',winner:won?p:null,player:won?p:(p+1)%pawns.length,
     turn:s.turn+1,entry:null,selected:null,planned:null}
 }
@@ -286,7 +288,7 @@ export function validate(s){
     s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
     (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
     (s.quota!==undefined&&(!Number.isInteger(s.quota)||s.quota<1||s.quota>24/s.pawns.length))||
-    (s.mode==='clock'&&(!Number.isFinite(s.remaining)||s.remaining<0||s.remaining>300000))||
+    (s.mode==='clock'&&(!Number.isFinite(s.remaining)||s.remaining<0||s.remaining>300000||!Number.isInteger(s.collected)||s.collected<0))||
     (s.mode==='race'&&!Array.isArray(s.shared)))return false
   const tiles=[...s.board,s.spare]
   return tiles.every(t=>t&&[3,5,6,7,9,10,11,12,13,14].includes(t.b))&&

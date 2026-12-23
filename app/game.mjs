@@ -13,7 +13,7 @@ const previewHero=p=>img('hero'+skin(p,avatar),names[p])
 const compact=matchMedia('(max-height:830px) and (max-width:1024px) and (orientation:portrait), (max-height:560px)')
 const opponents=n=>n===1?'Solo':n===2?'1 adversaire IA':(n-1)+' adversaires IA'
 const caption=(num,text)=>`<b>${num}</b>${text}`
-const progress=(p=0)=>(game.quota-game.decks[p].length)+'/'+game.quota
+const progress=(p=0)=>game.mode==='clock'?String(game.collected??0):(game.quota-game.decks[p].length)+'/'+game.quota
 let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', conflict=false
 let difficulty=1,mode='classic'
 const worlds=['Château enchanté','Temple perdu','Forteresse de glace','Donjon volcanique','Pyramide antique']
@@ -81,6 +81,7 @@ async function commit(next){
   return true
 }
 function menu(){
+  tick(true)
   music(false)
   document.body.dataset.world=game?.theme??0
   zoomBoard(false)
@@ -227,7 +228,7 @@ function switches(speedOnly=false){
   }
   return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
 }
-function setup(){
+function setup(open=true){
   theme=game?.theme??0
   avatar=game?.avatar??0
   color=game?.color??0
@@ -238,7 +239,7 @@ function setup(){
   draft=game?.pawns.length>1?game.pawns.length:4
   difficulty=game?.difficulty??1
   mode=game?.mode??'classic'
-  show('setup')
+  if(open)show('setup')
 }
 function show(kind){
   tick(true)
@@ -372,11 +373,11 @@ function act(action){
     case 'zoom':zoomBoard(!$('viewport').classList.contains('large'));break
     case 'start':if(game&&game.phase!=='end')enter();else setup();break
     case 'setup':setup();break
-    case 'again':setup();code=game.code;newGame();break
+    case 'again':setup(false);code=game.code;newGame();break
     case 'options':show('setup');break
     case 'launch':if(game&&game.phase!=='end')show('replace');else newGame();break
     case 'begin':newGame();break
-    case 'menu':dismiss();menu();break
+    case 'menu':menu();dismiss();break
     case 'close':dismiss();break
     case 'action':
       if(game.phase==='end')show('end')

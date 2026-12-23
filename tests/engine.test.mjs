@@ -16,11 +16,16 @@ test('code reproductible, quota et apparences distinctes',()=>{
 test('course commune, chasse libre et variantes sans adversaires',()=>{
  for(const mode of ['race','free','fog','zen','clock']){
    let s=createGame(3,rng(40),{mode})
-   while(s.phase!=='end'&&s.turn<=300){
+   while(s.phase!=='end'&&s.turn<=300&&s.collected!==25){
      assert(validate(s))
      if(mode==='race')assert(s.decks.every(d=>d[0]===s.shared[0]))
      const plan=choose(s,goals(s))
      s=move(insert(s,plan.entry,plan.b),plan.dest)
+   }
+   if(mode==='clock'){
+     assert.equal(s.collected,25)
+     assert.equal(s.decks[0].length,24)
+     continue
    }
    assert.equal(s.phase,'end',mode)
    assert.equal(s.decks[s.winner].length,0)

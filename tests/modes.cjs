@@ -10,6 +10,7 @@ process.env.TEST_GITHUB_PAGES='1'
   for(const mode of ['classic','clock','puzzle','free','fog','race','zen','express']){
     const ctx=await browser.newContext({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'})
     const p=await ctx.newPage()
+    if(mode==='clock')await p.clock.install()
     p.setDefaultTimeout(5000)
     p.on('pageerror',e=>errors.push(e.message))
     p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -87,11 +88,23 @@ process.env.TEST_GITHUB_PAGES='1'
       await click('#action')
       await p.waitForSelector('#dialog[open]')
       assert.equal((await state()).phase,'end')
+      await act('again')
+      await p.waitForSelector('.arrow')
+      const replay=await state()
+      assert.deepEqual(replay.board,start.board)
+      assert.deepEqual(replay.decks,start.decks)
+      assert.equal(replay.code,start.code)
     }else{
       await p.waitForSelector('#step:has-text("IA"), .arrow')
       await act('pause')
       await act('history')
       await p.waitForSelector('.moveLog')
+      if(mode==='clock'){
+        await act('close')
+        await p.clock.fastForward(301000)
+        await p.waitForSelector('#modalTitle:has-text("Temps écoulé")')
+        assert.equal((await state()).remaining,0)
+      }
     }
     await ctx.close()
     console.log(mode,'OK')
