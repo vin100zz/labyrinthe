@@ -8,7 +8,7 @@
   "display":"standalone",
   "background_color":"#2685d7",
   "theme_color":"#164495",
-  "description":"Un labyrinthe qui bouge, 24 trésors et 1 à 3 adversaires IA. Jeu solo hors ligne.",
+  "description":"Huit modes et cinq univers à explorer seul ou contre une à trois IA, même hors ligne.",
   "categories":["games","entertainment"],
   "icons":[
     {"src":"assets/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},

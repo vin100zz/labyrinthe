@@ -116,6 +116,17 @@ const url='http://127.0.0.1:'+port+(process.env.TEST_GITHUB_PAGES==='1'?'/labyri
  assert.equal((await snapshot()).pawns.length,3)
  assert.equal((await snapshot()).quota,8)
  const legacy=await snapshot()
+ for(const key of ['theme','profiles','mode','avatar','color','code'])delete legacy[key]
+ await p.evaluate(async state=>{
+   const {save}=await import('./storage.mjs')
+   await save(state)
+ },legacy)
+ await reload()
+ await act('right')
+ await wait('#rotator:not([inert])')
+ assert.equal((await snapshot()).mode,'classic')
+ assert.deepEqual((await snapshot()).decks,legacy.decks)
+ console.log('Reprise d’une sauvegarde V1.2 OK')
  delete legacy.difficulty
  delete legacy.quota
  await p.evaluate(async state=>{

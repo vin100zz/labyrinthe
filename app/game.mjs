@@ -284,7 +284,7 @@ function show(kind){
     actions=btn('close','Continuer','key go')
   }else if(kind==='settings'){
     title='Réglages'
-    body=`<div class="settings">${switches()}</div>`
+    body=`<div class="settings">${switches()}</div><p>Labyrinthe · v1.6.0</p>`
     actions=btn('close','Terminé','key go')
   }else if(kind==='replace'){
     title='Remplacer la partie ?'

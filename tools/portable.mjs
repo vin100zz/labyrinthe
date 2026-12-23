@@ -4,7 +4,11 @@ const read=file=>readFileSync(new URL(file,root),'utf8')
 const media=readdirSync(new URL('assets/',root))
 const embed=(file,type)=>'data:'+type+';base64,'+readFileSync(new URL('assets/'+file,root)).toString('base64')
 const assets=Object.fromEntries(readdirSync(new URL('assets/',root)).filter(f=>/^(hero|item).*webp$/.test(f)).map(f=>[f.slice(0,-5),embed(f,'image/webp')]))
-const css=read('style.css').replaceAll('assets/lilita.ttf',embed('lilita.ttf','font/ttf')).replaceAll('assets/valley.webp',embed('valley.webp','image/webp')).replaceAll('assets/realms.webp',embed('realms.webp','image/webp'))
+let css=read('style.css').replaceAll('assets/lilita.ttf',embed('lilita.ttf','font/ttf'))
+for(const name of ['valley','realms']){
+  css=css.replaceAll('url(assets/'+name+'.webp)','var(--'+name+')')
+  css+='\n:root{--'+name+':url('+embed(name+'.webp','image/webp')+')}'
+}
 const source=['engine','storage','feedback','board','game'].map(file=>read(file+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const js=source.replace("im.src='assets/'+(i<24?'item'+i:'hero'+(i-24))+'.webp'", "im.src=art[i<24?'item'+i:'hero'+(i-24)]")
   .replace("'assets/'+key+'.mp3'","art[key]")

@@ -1,4 +1,4 @@
-import {lanes, row, col, homes, paths, coord, laneName, prizes, objective} from './engine.mjs'
+import {lanes, row, col, homes, paths, coord, laneName, prizes} from './engine.mjs'
 import {cue,prefs} from './feedback.mjs'
 import {insert,targets,goals,skin} from './engine.mjs'
 
@@ -168,10 +168,11 @@ function floor(s,skip=[],show=()=>{}){
   s.board.forEach((t,i)=>{if(!skip.includes(i))treasure(ctx,t,x(i),y(i))})
 }
 function pawns(s,omit=[]){
+  const seen=s.mode==='fog'?paths(s.board,s.pawns[0]):null
   s.pawns.forEach((i,p)=>{
     if(omit.includes(p))return
     const group=s.pawns.map((v,k)=>v===i&&!omit.includes(k)?k:-1).filter(k=>k!==-1)
-    const n=group.indexOf(p),stack=group.length>1,prize=s.board[i].prize!=null
+    const n=group.indexOf(p),stack=group.length>1,prize=s.board[i].prize!=null&&(!seen||visibleTile(i,s.pawns[0],seen))
     const a=stack?(n%2?23:-23):prize?-17:0
     const b=stack?(group.length===2?14:n>1?24:-20):prize?15:0
     if(prize&&!stack)circle(ctx,x(i),y(i),33,'#ffdf9a')
@@ -179,11 +180,12 @@ function pawns(s,omit=[]){
     if(prize&&n===group.length-1)image(ctx,s.board[i].prize,x(i)+(stack?0:25),y(i)-(stack?28:24),44)
   })
 }
+const visibleTile=(i,origin,seen)=>seen.has(i)||Math.abs(row(i)-row(origin))+Math.abs(col(i)-col(origin))<=2
 function mist(s){
   if(s.mode!=='fog')return
   const origin=s.pawns[0],seen=paths(s.board,origin)
   for(let i=0;i<49;i++){
-    if(seen.has(i)||Math.abs(row(i)-row(origin))+Math.abs(col(i)-col(origin))<=2)continue
+    if(visibleTile(i,origin,seen))continue
     const a=x(i),b=y(i)
     box(ctx,a-51,b-51,102,102,0,'#1c2956')
     circle(ctx,a,b,40,'#283865')

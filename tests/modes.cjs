@@ -16,6 +16,11 @@ process.env.TEST_GITHUB_PAGES='1'
     p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
     await p.goto(url)
     await p.waitForSelector('#offline.ready')
+    if(mode==='classic'){
+      const cached=await p.evaluate(async()=>Array.from(await (await caches.open((await caches.keys())[0])).keys(),req=>req.url))
+      assert.equal(cached.filter(u=>u.endsWith('.mp3')).length,10)
+      assert(cached.includes(url+'assets/realms.webp'))
+    }
     await ctx.setOffline(true)
     const click=selector=>p.locator(selector).first().click()
     const act=name=>click('[data-act="'+name+'"]:visible')
@@ -25,6 +30,7 @@ process.env.TEST_GITHUB_PAGES='1'
     if(world>=0){
       if(mode==='classic')await click('[data-level="3"]')
       await act('custom')
+      if(mode==='classic')await p.screenshot({path:'tests/rendus-temporaires/themes.png'})
       await click('button[data-world="'+world+'"]')
       if(mode==='classic'){
         await click('[data-tab="hero"]')
