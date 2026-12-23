@@ -14,7 +14,7 @@ const git=(...args)=>run('git',...args)
 const gh=(...args)=>run('gh',...args)
 const api=(...args)=>JSON.parse(gh('api',...args))
 const paths=['.gitignore','.github/workflows/pages.yml','app','apercus','tests/browser.cjs',
-  'tests/engine.test.mjs','tests/layout.cjs','tools/portable.mjs','tools/publish.mjs','Jouer.cmd','Publier.cmd',
+  'tests/engine.test.mjs','tests/layout.cjs','tests/modes.cjs','tools/portable.mjs','tools/publish.mjs','Jouer.cmd','Publier.cmd',
   'package.json','server.mjs','README.md','ILLUSTRATIONS.md','ANALYSE.md','maquettes.html','Labyrinthe.html','labyrinthe-v1.zip']
 
 async function publish(){

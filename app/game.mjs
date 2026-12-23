@@ -2,6 +2,7 @@ import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move
 import {paint,slide,walk,celebrate,ready} from './board.mjs'
 import {prefs,toggle,unlockSound,cue,music} from './feedback.mjs'
 import {load,save} from './storage.mjs'
+import {modes,solo,targets,goals} from './engine.mjs'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog')
@@ -9,11 +10,34 @@ const btn=(a,t,c='key')=>`<button class="${c}" data-act="${a}">${t}</button>`
 const img=(id,alt='',cls='')=>`<img src="assets/${id}.webp" alt="${alt}" class="${cls}">`
 const hero=p=>img('hero'+p,names[p])
 const compact=matchMedia('(max-height:830px) and (max-width:1024px) and (orientation:portrait), (max-height:560px)')
-const opponents=n=>n===2?'1 adversaire IA':(n-1)+' adversaires IA'
+const opponents=n=>n===1?'Solo':n===2?'1 adversaire IA':(n-1)+' adversaires IA'
 const caption=(num,text)=>`<b>${num}</b>${text}`
 const progress=(p=0)=>(game.quota-game.decks[p].length)+'/'+game.quota
 let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', conflict=false
-let difficulty=1,quick=false
+let difficulty=1,mode='classic'
+const modeName=s=>modes[s.mode][0]
+const outcome=s=>s.winner===0?'Victoire !':s.mode==='clock'?'Temps écoulé':s.mode==='puzzle'?'Défi manqué':names[s.winner]+' gagne !'
+const timeLabel=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
+let tickStart=null,clockTimer
+function tick(stop=false){
+  if(tickStart===null)return
+  const now=performance.now(),previous=game.remaining
+  const remaining=Math.max(0,previous-(now-tickStart))
+  tickStart=stop?null:now
+  game={...game,remaining}
+  if(stop||!remaining)clearInterval(clockTimer)
+  const clock=$('clock')
+  if(clock)clock.textContent=timeLabel(remaining)
+  if(!remaining){
+    tickStart=null
+    commit({...game,phase:'end',winner:null}).then(render)
+  }else if(stop||Math.floor(previous/5000)!==Math.floor(remaining/5000))commit(game)
+}
+function startClock(){
+  if(tickStart!==null||!playing||busy||modal||document.hidden||game.mode!=='clock'||game.phase==='end')return
+  tickStart=performance.now()
+  clockTimer=setInterval(tick,200)
+}
 const speedLabel=()=>prefs.fast?'Vitesse normale':'Accélérer les IA'
 const speedFactor=p=>p&&prefs.fast ? .28 : 1
 let installPrompt,offlineReady=false,registration
@@ -59,7 +83,7 @@ function menu(){
   const resume=game&&game.phase!=='end'
   $('new').hidden=!resume
   $('play').textContent=resume?'Reprendre':'Jouer'
-  $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+levels[game.difficulty]+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
+  $('subtitle').textContent=resume?modeName(game)+' · '+(solo(game.mode)?opponents(1):levels[game.difficulty])+' · '+progress()+' trésors':'8 modes · En solo ou contre 1 à 3 IA'
 }
 function enter(){
   music(true)
@@ -76,7 +100,12 @@ function render(){
   const id=s.decks[0][0],title=prizes[id]||'Retour au camp'
   $('hud').innerHTML=`<div class="turn">${hero(p)}<div><div class="caps">${end?'Fin':ai?'Tour IA':'À toi de'}</div><div class="title">${end?'Partie':ai?names[p]:'jouer !'}</div></div></div>
     <div class="quest ${title.length>9?'long':''}">${id===undefined?hero(0):img('item'+id)}<div><div class="caps">Ton objectif</div><div class="title">${title}</div></div></div>`
-  $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
+  if(s.mode==='free'&&s.decks[0].length){
+    $('hud').querySelector('.quest').innerHTML=`<button data-act="list" class="treasureList" aria-label="Voir mes trésors">${s.decks[0].slice(0,3).map(i=>img('item'+i)).join('')}<span>×${s.decks[0].length}</span></button>`
+  }
+  if(s.mode==='clock')$('hud').querySelector('.turn>div').innerHTML='<div class="caps">Temps</div><div class="title" id="clock">'+timeLabel(s.remaining)+'</div>'
+  if(s.mode==='puzzle')$('hud').querySelector('.turn>div').innerHTML='<div class="caps">Poussée</div><div class="title">'+Math.min(s.turn,2)+' / 2</div>'
+  $('scores').innerHTML=s.pawns.map((_,i)=>`<div class="score ${p===i?'active':''}" aria-label="${names[i]} ${progress(i)} trésors">${hero(i)}<div><b>${i?'IA':solo(s.mode)?modeName(s):'Toi'}${i?' <small>'+names[i]+'</small>':''}</b>${progress(i)}</div></div>`).join('')
   $('rotator').hidden=!push
   $('spare').tabIndex=ai?-1:0
   for(const button of $('rotator').querySelectorAll('button'))button.hidden=ai
@@ -86,7 +115,7 @@ function render(){
   action.disabled=false
   action.classList.toggle('go',!ai||end)
   if(end){
-    $('step').textContent=s.winner===0?'Victoire !':names[p]+' gagne !'
+    $('step').textContent=outcome(s)
     $('hint').textContent='Partie terminée'
     action.textContent='Résultats'
   }else if(ai){
@@ -101,19 +130,20 @@ function render(){
     action.disabled=s.entry===null
     action.textContent=compact.matches?'Insérer':'Insérer la tuile'
   }else{
-    const n=s.selected,routes=paths(s.board,s.pawns[0]),stuck=routes.size===1,target=objective(s)
+    const n=s.selected,routes=paths(s.board,s.pawns[0]),stuck=routes.size===1,target=targets(s)
     $('step').innerHTML=caption('2/2','Déplace ton pion')
     const hint=$('hint')
-    if(n===target)hint.textContent=id===undefined?'Retour au camp !':'Trésor en vue · '+title
+    if(target.includes(n))hint.textContent=id===undefined?'Retour au camp !':'Trésor en vue · '+prizes[s.board[n].prize]
     else if(stuck)hint.textContent='Pas de sortie. Ton pion reste ici.'
     else if(n!==null)hint.textContent=n===s.pawns[0]?'Ton pion reste sur place.':'Destination · '+(prizes[s.board[n].prize]||coord(n))
-    else if(prefs.aids&&routes.has(target))hint.textContent='Ton objectif est accessible !'
-    else hint.textContent=target===-1?'Ton trésor est dans la réserve.':prefs.aids?'Choisis une case reliée en rose.':'Choisis une case reliée à ton pion.'
+    else if(prefs.aids&&target.some(i=>routes.has(i)))hint.textContent='Ton objectif est accessible !'
+    else hint.textContent=target.every(i=>i===-1)?'Ton trésor est dans la réserve.':prefs.aids?'Choisis une case reliée en rose.':'Choisis une case reliée à ton pion.'
     action.disabled=n===null
     if(stuck)$('stay').hidden=true
     action.textContent=stuck?'Terminer mon tour':n===null?'Choisis une case':n===s.pawns[0]?'Confirmer':'Aller ici'
   }
   paint(s,!ai&&!end)
+  startClock()
   if(end&&!modal)show('end')
   else if(ai)schedule()
 }
@@ -124,6 +154,7 @@ function schedule(){
 }
 async function transact(fn){
   if(busy||conflict)return
+  if(tickStart!==null){tick(true);if(game.phase==='end')return}
   busy=true
   clearTimeout(timer)
   $('targets').inert=$('rotator').inert=true
@@ -165,7 +196,7 @@ function bot(){
     const s=game
     if(s.phase==='insert'){
       const rival=(s.player+1)%s.pawns.length
-      const plan=choose(s,s.decks[s.player][0],!s.decks[rival].length)
+      const plan=choose(s,goals(s),!s.decks[rival].length)
       const oriented={...s,entry:plan.entry,spare:{...s.spare,b:plan.b}}
       paint(oriented,false)
       $('hint').textContent=laneName(plan.entry)
@@ -186,12 +217,13 @@ function switches(speedOnly=false){
   return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
 }
 function setup(){
-  draft=game?.pawns.length??4
+  draft=game?.pawns.length>1?game.pawns.length:4
   difficulty=game?.difficulty??1
-  quick=game?.quota===3
+  mode=game?.mode??'classic'
   show('setup')
 }
 function show(kind){
+  tick(true)
   clearTimeout(timer)
   message('')
   modal=kind
@@ -199,17 +231,24 @@ function show(kind){
   const close=btn('close','Fermer','flat')
   if(kind==='setup'){
     title='Partie solo'
+    const alone=solo(mode)
+    const total=mode==='express'?3:alone?6:24/draft
     body=`<div class="configuration">
-    <div class="versus">${hero(0)} VS ${names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    <select id="mode" aria-label="Mode de jeu">${Object.entries(modes).map(([id,[label]])=>`<option value="${id}" ${id===mode?'selected':''}>${label}</option>`).join('')}</select>
+    <p class="strategy">${modes[mode][1]}</p>
+    <div class="versus">${hero(0)}${alone?'':' VS '+names.slice(1,draft).map((_,i)=>hero(i+1)).join('')}</div>
+    ${alone?'':`<div class="rivals">
     <div class="caps">Adversaires IA</div>
     <div class="choices">${[2,3,4].map(n=>`<button data-count="${n}" class="key" aria-pressed="${n===draft}" aria-label="${opponents(n)}">${n-1}</button>`).join('')}</div>
     <div class="caps">Difficulté</div>
     <div class="choices">${levels.map((level,i)=>`<button data-level="${i}" class="key" aria-pressed="${i===difficulty}">${level}</button>`).join('')}</div>
-    <p class="strategy" aria-live="polite">${['Les IA explorent quelques flèches.','Les IA testent toutes les insertions.','Les IA anticipent et bloquent les chemins.'][difficulty]}</p>
-    <div class="caps">Trésors par joueur</div>
-    <div class="choices">${['Classique','Rapide'].map((label,i)=>`<button data-quick="${i}" class="key" aria-pressed="${!!i===quick}">${label} · ${i?3:24/draft}</button>`).join('')}</div>
-    ${switches(true)}</div>`
+    ${switches(true)}</div>`}
+    ${['clock','puzzle'].includes(mode)?'':`<p class="amount">${total} trésors${alone?'':' par joueur'}</p>`}</div>`
     actions=btn('launch','Commencer','key go')+btn('close','Annuler','flat')
+  }else if(kind==='list'){
+    title='Tes trésors'
+    body='<div class="allPrizes">'+game.decks[0].map(id=>'<div>'+img('item'+id)+prizes[id]+'</div>').join('')+'</div>'
+    actions=btn('close','Continuer','key go')
   }else if(kind==='settings'){
     title='Réglages'
     body=`<div class="settings">${switches()}</div>`
@@ -220,21 +259,24 @@ function show(kind){
     actions=btn('begin','Nouvelle partie','key go')+btn('close','Garder ma partie','flat')
   }else if(kind==='rules'){
     title='Comment jouer ?'
-    body=`<div class="explain"><p>Tu es le héros vert. Trouve tes trésors dans l’ordre indiqué, puis rejoins ta maison en bas à gauche avant les IA. Ton objectif est encadré en violet et or.</p>
-    <p>1. Fais pivoter la tuile. Choisis une flèche et confirme. La croix interdit d’annuler la dernière poussée. Un pion expulsé revient sur la tuile entrante.</p>
-    <p>2. Choisis une case reliée en rose ou reste sur place. Tu dois terminer sur le trésor pour le récupérer. Les IA jouent ensuite.</p></div>`
+    body=`<div class="explain"><p>${playing?modeName(game)+' · '+modes[game.mode][1]:'Choisis un mode pour jouer seul ou contre les IA.'}</p>
+    <p>Ton camp est en bas à gauche. Touche la tuile pour la tourner. Glisse-la sur une flèche ou touche la flèche. Vérifie l’aperçu puis confirme. La croix interdit d’inverser la poussée précédente.</p>
+    <p>Choisis une case reliée ou reste sur place. Termine sur la cible pour la récupérer. La loupe agrandit le plateau. Ajuste les aides dans la pause.</p></div>`
     actions=btn('close','Compris','key go')
   }else if(kind==='pause'){
     title='Pause'
-    body=`<p>${opponents(game.pawns.length)} · ${levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
+    body=`<p>${modeName(game)} · ${solo(game.mode)?'Solo':levels[game.difficulty]} · ${progress()} trésors</p><div class="settings">${switches()}</div><p>${$('storageWarning').hidden?'Sauvegarde automatique sur cet appareil':'Sauvegarde indisponible'}</p>`
     actions=btn('close','Continuer','key go')+(game.last?btn('history','Derniers coups'):'')+btn('setup','Nouvelle partie')+btn('menu','Accueil','flat')
   }else if(kind==='history'){
     title='Derniers coups'
     body=(game.history||[game.last]).map(m=>`<div class="moveLog">${hero(m.player)}<div><strong>${names[m.player]} · ${laneName(m.entry)}</strong><br>${m.route?.length===1?'Sur place · ':''}${(m.route||[m.dest]).map(coord).join(' → ')}${m.prize==null?'':' · '+prizes[m.prize]+' trouvé'}</div></div>`).join('')
     actions=btn('pause','Retour')+btn('close','Continuer','flat')
   }else if(kind==='end'){
-    title=game.winner===0?'Victoire !':names[game.winner]+' gagne !'
-    body=img('hero'+game.winner,'','portrait')+`<p>${game.winner===0?'Tu as':'Ton adversaire a'} retrouvé tous les trésors et rejoint le camp.</p><p>Ton score · ${progress()} trésors</p>`
+    title=outcome(game)
+    const result=game.mode==='puzzle'?(game.winner===0?'Objectif atteint !':'Les deux poussées sont utilisées.') :
+      game.mode==='clock'?'Fin du contre-la-montre.':game.mode==='race'?'La course est terminée.':
+      (game.winner===0?'Tu as':'Ton adversaire a')+' retrouvé tous les trésors et rejoint le camp.'
+    body=img('hero'+(game.winner??0),'','portrait')+`<p>${result}</p><p>Ton score · ${progress()} trésors</p>`
     actions=btn('setup','Rejouer','key go')+btn('menu','Accueil','flat')
   }else if(kind==='conflict'){
     title='Partie ouverte ailleurs'
@@ -276,9 +318,10 @@ function dismiss(){
   else schedule()
 }
 async function newGame(){
+  playing=false
   dismiss()
   await transact(async()=>{
-    if(await commit(createGame(draft,Math.random,{difficulty,quick})))enter()
+    if(await commit(createGame(draft,Math.random,{difficulty,mode})))enter()
   })
 }
 function act(action){
@@ -337,7 +380,6 @@ spareEl.onkeydown=e=>{
 spareEl.onpointerdown=e=>{
   if(busy||modal||game.player||game.phase!=='insert'||!e.isPrimary||e.button!==0)return
   unlockSound()
-  if(key==='music')music(playing)
   spareEl.setPointerCapture(e.pointerId)
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,entry:null}
 }
@@ -373,6 +415,13 @@ function releaseTile(e){
   else render()
 }
 spareEl.onpointerup=spareEl.onlostpointercapture=releaseTile
+dialog.addEventListener('change',e=>{
+  if(e.target.id==='mode'){
+    mode=e.target.value
+    show('setup')
+    $('mode').focus({preventScroll:true})
+  }
+})
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b||b.disabled)return
@@ -382,6 +431,7 @@ document.addEventListener('click',e=>{
     b.setAttribute('aria-checked',String(prefs[key]))
   }
   unlockSound()
+  if(key==='music')music(playing)
   if(!['left','right','action'].includes(b.dataset.act))cue(key==='haptic'?'turn':'tap')
   if(key)return
   if(b.dataset.act)act(b.dataset.act)
@@ -389,7 +439,6 @@ document.addEventListener('click',e=>{
     const option=Object.keys(b.dataset)[0]
     if(option==='count')draft=Number(b.dataset.count)
     if(option==='level')difficulty=Number(b.dataset.level)
-    if(option==='quick')quick=b.dataset.quick==='1'
     show('setup')
     dialog.querySelector('[data-'+option+'][aria-pressed=true]').focus({preventScroll:true})
   }else if(!busy&&!modal&&game.player===0){
@@ -411,7 +460,9 @@ document.addEventListener('keydown',e=>{
   buttons[n===-1?0:(n+delta+buttons.length)%buttons.length].focus({preventScroll:true})
   e.preventDefault()
 })
-document.addEventListener('visibilitychange',()=>{music(playing);if(document.hidden)clearTimeout(timer);else schedule()})
+document.addEventListener('visibilitychange',()=>{music(playing);if(document.hidden){tick(true);clearTimeout(timer)}else{startClock();schedule()}})
+window.addEventListener('pagehide',()=>tick(true))
+window.addEventListener('pageshow',startClock)
 compact.addEventListener('change',render)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 window.addEventListener('appinstalled',()=>{$('installHome').hidden=true;installPrompt=null})
@@ -453,7 +504,7 @@ if(portable){
 }else prepare()
 try{
   const snapshot=await load()
-  if(snapshot&&validate(snapshot))game={difficulty:1,quota:24/snapshot.pawns.length,...snapshot}
+  if(snapshot&&validate(snapshot))game={mode:snapshot.quota===3?'express':'classic',difficulty:1,quota:24/snapshot.pawns.length,...snapshot}
   else if(snapshot)warning('Sauvegarde illisible sur cet appareil.')
 }catch{warning('Sauvegarde indisponible. Garde cette page ouverte.')}
 try{

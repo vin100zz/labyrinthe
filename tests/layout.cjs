@@ -44,7 +44,7 @@ process.env.TEST_GITHUB_PAGES='1'
     }
   }
   await page.click('[data-level="2"]')
-  await page.click('[data-quick="1"]')
+  await page.selectOption('#mode','express')
   await checkLayout('setup')
   await page.click('[data-act="launch"]')
   await page.click('[data-entry="1"]')

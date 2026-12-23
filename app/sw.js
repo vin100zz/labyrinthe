@@ -1,6 +1,6 @@
 // Incrémenter à chaque publication. Une nouvelle version attend la fermeture des anciennes fenêtres.
 const prefix='labyrinthe:'+self.registration.scope+':'
-const cacheName=prefix+'v1.3.0'
+const cacheName=prefix+'v1.4.0'
 const files=[
   ...['music0','stone','foot','clack','loot'].map(key=>'assets/'+key+'.mp3'),
   'index.html','manifest.webmanifest','style.css','game.mjs','engine.mjs','board.mjs','storage.mjs','feedback.mjs',
@@ -19,7 +19,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 })()))
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return
-  const url=event.request.mode==='navigate'?files[0]:event.request.url
+  const url=event.request.mode==='navigate'?new URL('index.html',self.registration.scope).href:event.request.url
   if(!files.includes(url))return
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName)

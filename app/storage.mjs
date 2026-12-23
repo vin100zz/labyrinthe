@@ -17,7 +17,13 @@ export function load(){
     }
   })
 }
+let writes=Promise.resolve()
 export function save(game){
+  const writing=writes.then(()=>write(game))
+  writes=writing.catch(()=>{})
+  return writing
+}
+function write(game){
   return new Promise((resolve,reject)=>{
     if(!db)return reject(Error('unavailable'))
     const tx=db.transaction('session','readwrite')

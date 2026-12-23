@@ -104,19 +104,15 @@ dialog .versus{display:flex;justify-content:center;align-items:center;margin-bot
  dialog h2{margin-bottom:10px}
 }
 @media(orientation:landscape) and (max-height:560px){
- dialog:has(.configuration){width:min(95vw,700px);display:grid;grid-template-columns:1fr 1fr;gap:6px 15px;align-items:center}
- dialog:not([open]):has(.configuration){display:none}
+ dialog[open]:has(.configuration){width:min(96vw,700px);display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;align-items:center}
  .configuration{display:contents}
- .configuration .strategy{grid-area:3/2}
- .configuration .caps:nth-of-type(4){grid-area:1/2}
- .configuration .choices:has([data-level]){grid-area:2/2}
- .configuration .caps:nth-of-type(6){grid-area:4/1}
- .configuration .choices:has([data-quick]){grid-area:5/1}
- .configuration>.switch{grid-area:4/2/6/3;margin:0;font-size:16px}
- dialog:has(.configuration) .go{grid-area:6/2;min-height:46px;font-size:20px}
- dialog:has(.configuration) .flat{margin:0 auto}
- dialog:has(.configuration) h2,.configuration .choices{margin:0}
+ .rivals{grid-column:2;grid-row:1/6}
+ dialog:has(.configuration) .key.go{min-height:44px;font-size:20px}
+ dialog:has(.configuration) h2,.configuration .choices{margin:0 0 7px}
+ .configuration .caps{font-size:14px}
  .choices .key{font-size:16px}
+ dialog:has(.configuration) .flat{margin:0 auto}
+
 }
 .portrait{width:108px;filter:drop-shadow(0 3px #14235377);margin-bottom:10px}
 .explain{text-align:left}
@@ -262,6 +258,22 @@ body:has(#toast:not([hidden])) .smallLogo{visibility:hidden}
  #hud .turn img,#hud .quest img{width:34px}
 }
 body:not(.playing) #zoom,#zoom[aria-pressed=true] .plus{display:none}
+dialog select,dialog input{width:100%;min-height:44px;background:#172e69;border:2px solid #80b8ff;border-radius:12px;padding:5px 12px;color:#fff;font:19px var(--font);user-select:auto}
+dialog select:focus-visible,dialog input:focus-visible{outline:2px solid var(--gold)}
+.configuration p.strategy{margin:8px 0 10px;line-height:1.2}
+.configuration .amount{font-size:15px;margin:6px 0 12px;color:var(--gold)}
+.configuration .switch{background:#1b3775;border-radius:14px}
+.treasureList{width:100%;gap:0;padding:0;color:var(--gold);font:20px var(--font)}
+.quest .treasureList img{max-width:23%}
+.allPrizes{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0;gap:12px;font-size:13px}
+.allPrizes img{display:block;width:50px;margin:auto}
+@media(max-height:710px){.configuration p.strategy{font-size:12px;margin:4px 0 8px}.configuration .amount{margin:4px 0 8px}}
+@media(orientation:landscape) and (max-height:560px){
+ dialog:has(.configuration) .key.go{grid-area:5/1}
+ dialog:has(.configuration) .flat{grid-area:6/1}
+ .configuration .rivals{grid-row:1/7}
+ .configuration .amount{grid-area:4/1}
+}
 .moveLog{display:flex;align-items:center;text-align:left;gap:12px;margin:12px 0;padding:10px;border-radius:12px;background:#1a3678;font-size:14px}
 .moveLog img{width:42px}
 .moveLog strong{color:var(--gold)}
