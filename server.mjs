@@ -4,13 +4,14 @@ import {extname} from 'node:path'
 const root=new URL('./app/',import.meta.url)
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.ttf':'font/ttf','.txt':'text/plain','.webp':'image/webp','.png':'image/png','.webmanifest':'application/manifest+json'}
 const port=Number(process.env.PORT||4173)
+types['.mp3']='audio/mpeg'
 const base=process.env.TEST_GITHUB_PAGES==='1'?'/labyrinthe/':'/'
 const server=createServer(async(req,res)=>{
   try{
     const path=new URL(req.url,'http://localhost').pathname
     if(!path.startsWith(base))throw Error()
     const file=path.slice(base.length)||'index.html'
-    if(!/^(assets\/)?[a-zA-Z0-9_-]+\.[a-z]+$/.test(file)||!types[extname(file)])throw Error()
+    if(!/^(assets\/)?[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file)||!types[extname(file)])throw Error()
     const content=await readFile(new URL(file,root))
     res.writeHead(200,{'Content-Type':types[extname(file)],'Content-Length':content.length,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
     res.end(content)

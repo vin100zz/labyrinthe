@@ -1,6 +1,6 @@
 import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move,choose,objective,levels} from './engine.mjs'
 import {paint,slide,walk,celebrate,ready} from './board.mjs'
-import {prefs,toggle,unlockSound,cue} from './feedback.mjs'
+import {prefs,toggle,unlockSound,cue,music} from './feedback.mjs'
 import {load,save} from './storage.mjs'
 
 const $=id=>document.getElementById(id)
@@ -48,6 +48,7 @@ async function commit(next){
   return true
 }
 function menu(){
+  music(false)
   zoomBoard(false)
   clearTimeout(timer)
   playing=false
@@ -61,6 +62,7 @@ function menu(){
   $('subtitle').textContent=resume?opponents(game.pawns.length)+' · '+levels[game.difficulty]+' · '+progress()+' trésors':'Face à 1, 2 ou 3 adversaires IA'
 }
 function enter(){
+  music(true)
   playing=true
   document.body.classList.add('playing')
   $('home').hidden=true
@@ -178,7 +180,7 @@ function bot(){
 function switches(speedOnly=false){
   const options=[['fast','Tours IA rapides']]
   if(!speedOnly){
-    options.push(['preview','Aperçu des poussées'],['aids','Aides visuelles'],['sound','Bruitages'])
+    options.push(['preview','Aperçu des poussées'],['aids','Aides visuelles'],['music','Musique'],['sound','Bruitages'])
     if(navigator.vibrate)options.push(['haptic','Vibrations'])
   }
   return options.map(([key,label])=>`<button class="switch" role="switch" aria-checked="${prefs[key]}" data-pref="${key}">${label}<span></span></button>`).join('')
@@ -335,6 +337,7 @@ spareEl.onkeydown=e=>{
 spareEl.onpointerdown=e=>{
   if(busy||modal||game.player||game.phase!=='insert'||!e.isPrimary||e.button!==0)return
   unlockSound()
+  if(key==='music')music(playing)
   spareEl.setPointerCapture(e.pointerId)
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,entry:null}
 }
@@ -408,7 +411,7 @@ document.addEventListener('keydown',e=>{
   buttons[n===-1?0:(n+delta+buttons.length)%buttons.length].focus({preventScroll:true})
   e.preventDefault()
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else schedule()})
+document.addEventListener('visibilitychange',()=>{music(playing);if(document.hidden)clearTimeout(timer);else schedule()})
 compact.addEventListener('change',render)
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 window.addEventListener('appinstalled',()=>{$('installHome').hidden=true;installPrompt=null})

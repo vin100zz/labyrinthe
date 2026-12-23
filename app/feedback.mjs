@@ -1,6 +1,6 @@
 // Préférences propres à l'appareil, indépendantes de la sauvegarde de partie.
 const prefKey='labyrinthe:preferences'
-export const prefs={sound:true,haptic:true,fast:false,preview:true,aids:true}
+export const prefs={sound:true,haptic:true,fast:false,preview:true,aids:true,music:true}
 try{
   const saved=JSON.parse(localStorage.getItem(prefKey))
   for(const key in prefs)if(typeof saved?.[key]==='boolean')prefs[key]=saved[key]
@@ -10,9 +10,40 @@ export function toggle(key){
   prefs[key]=!prefs[key]
   try{localStorage.setItem(prefKey,JSON.stringify(prefs))}catch{}
 }
-let audio
+let audio,background,world=0
+const samples=new Map()
+const trackURL=key=>'assets/'+key+'.mp3'
+function sample(key){
+  if(!samples.has(key)){
+    const pending=fetch(trackURL(key)).then(r=>r.arrayBuffer()).then(buf=>audio.decodeAudioData(buf))
+    samples.set(key,pending)
+    pending.catch(()=>samples.delete(key))
+  }
+  return samples.get(key)
+}
+function playSample(key,volume,rate=1,loop=false){
+  const source=audio.createBufferSource(),gain=audio.createGain()
+  source.loop=loop
+  source.playbackRate.value=rate
+  gain.gain.value=volume
+  source.connect(gain).connect(audio.destination)
+  sample(key).then(buf=>{
+    if(document.hidden||(loop?background!==source:!prefs.sound))return
+    source.buffer=buf
+    source.start()
+  }).catch(()=>{if(source===background)background=null})
+  return source
+}
+export function music(active,theme=0){
+  if(background&&(!active||!prefs.music||world!==theme||document.hidden)){
+    if(background.buffer)background.stop()
+    background=null
+  }
+  world=theme
+  if(active&&audio&&prefs.music&&!document.hidden&&!background)background=playSample('music'+world,.24,1,true)
+}
 export function unlockSound(){
-  if(!prefs.sound)return
+  if(!prefs.sound&&!prefs.music)return
   try{
     audio??=new AudioContext()
     if(audio.state==='suspended')audio.resume().catch(()=>{})
@@ -33,6 +64,11 @@ export function cue(name,human=true){
     if(pulse)navigator.vibrate(pulse)
   }
   if(!prefs.sound||audio?.state!=='running')return
+  const volume=human ? .45 : .22
+  if(name==='push')playSample('stone',volume,1.58)
+  if(name==='step')playSample('foot',volume,1.1)
+  if(name==='turn')playSample('clack',volume)
+  if(name==='found')playSample('loot',volume)
   for(const [from,to,length,delay=0] of cues[name]){
     const note=audio.createOscillator(),gain=audio.createGain()
     const start=audio.currentTime+delay

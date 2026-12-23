@@ -45,7 +45,7 @@ async function publish(){
   const staged=git('diff','--cached','--name-only')
   if(staged){
     for(const f of staged.split('\n')){
-      if(!paths.includes(f)&&!/^app\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:png|webp|ttf|txt|css|html|js|mjs|webmanifest)$/.test(f)&&!/^apercus\/[a-z0-9-]+\.(png|gif)$/.test(f))throw Error('Fichier inattendu dans le commit : '+f)
+      if(!paths.includes(f)&&!/^app\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:png|webp|mp3|ttf|txt|css|html|js|mjs|webmanifest)$/.test(f)&&!/^apercus\/[a-z0-9-]+\.(png|gif)$/.test(f))throw Error('Fichier inattendu dans le commit : '+f)
     }
     const who=api('user')
     const version=JSON.parse(readFileSync('package.json','utf8')).version

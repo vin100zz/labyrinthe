@@ -1,7 +1,8 @@
 // Incrémenter à chaque publication. Une nouvelle version attend la fermeture des anciennes fenêtres.
 const prefix='labyrinthe:'+self.registration.scope+':'
-const cacheName=prefix+'v1.2.0'
+const cacheName=prefix+'v1.3.0'
 const files=[
+  ...['music0','stone','foot','clack','loot'].map(key=>'assets/'+key+'.mp3'),
   'index.html','manifest.webmanifest','style.css','game.mjs','engine.mjs','board.mjs','storage.mjs','feedback.mjs',
   'assets/lilita.ttf','assets/valley.webp','assets/icon-180.png','assets/icon-192.png','assets/icon-512.png',
   ...Array.from({length:24},(_,i)=>'assets/item'+i+'.webp'),
