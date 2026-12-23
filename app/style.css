@@ -283,6 +283,13 @@ dialog select:focus-visible,dialog input:focus-visible{outline:2px solid var(--g
 .configuration p.strategy{margin:8px 0 10px;line-height:1.2}
 .configuration .amount{font-size:15px;margin:6px 0 12px;color:var(--gold)}
 .configuration .switch{background:#1b3775;border-radius:14px}
+.profile{display:flex;align-items:center;gap:6px;padding:4px 0}
+.profile img{width:37px}
+.profile select{width:60%;margin-left:auto;font-size:16px}
+.profile:last-of-type{margin-bottom:14px}
+.rivals .choices:has([data-level]){gap:5px}
+.choices [data-level]{font-size:clamp(14px,4vw,17px)}
+@media(max-width:350px){.rivals .choices:has([data-level]){gap:3px}.choices [data-level]{font-size:13px}}
 .treasureList{width:100%;gap:0;padding:0;color:var(--gold);font:20px var(--font)}
 .quest .treasureList img{max-width:23%}
 .allPrizes{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0;gap:12px;font-size:13px}

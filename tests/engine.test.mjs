@@ -85,7 +85,7 @@ test('pas de victoire avant le retour, pas de déplacement à travers un mur',()
  assert.equal(move(m,42).winner,0)
 })
 test('une IA ne dépend pas des piles secrètes des autres participants',()=>{
- for(const difficulty of [0,1,2]){
+ for(const difficulty of [0,1,2,3]){
    const s=createGame(3,rng(2),{difficulty})
    const action=choose(s,s.decks[0][0])
    s.decks[1].reverse()
@@ -99,7 +99,7 @@ test('compatibilité des parties V1 et contrôle des paramètres',()=>{
  delete legacy.quota
  assert(validate(legacy))
  assert(!validate({...legacy,quota:3}))
- assert(!validate({...legacy,difficulty:3}))
+ assert(!validate({...legacy,difficulty:4}))
  assert.throws(()=>createGame(2,rng(5),{difficulty:-1}))
 })
 test('en difficile, éviter une victoire adverse possible au tour suivant',()=>{
@@ -114,9 +114,10 @@ test('en difficile, éviter une victoire adverse possible au tour suivant',()=>{
  assert.equal(canReturn(false),true)
  assert.equal(canReturn(true),false)
 })
-test('parties rapides à trois trésors et retour au camp aux trois niveaux',()=>{
- for(const difficulty of [0,1,2])for(const count of [2,3,4])for(let i=0;i<5;i++){
+test('parties rapides à trois trésors et retour au camp aux quatre niveaux',()=>{
+ for(const difficulty of [0,1,2,3])for(const count of [2,3,4])for(let i=0;i<5;i++){
    let s=createGame(count,rng(32+i),{difficulty,quick:true})
+   s.profiles=[0,1,2]
    assert.equal(s.quota,3)
    assert.equal(new Set(s.decks.flat()).size,3*count)
    while(s.phase!=='end'&&s.turn<=220){

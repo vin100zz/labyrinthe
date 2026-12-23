@@ -2,7 +2,7 @@ import {createGame,validate,names,prizes,coord,paths,laneName,rotate,insert,move
 import {paint,slide,walk,celebrate,ready} from './board.mjs'
 import {prefs,toggle,unlockSound,cue,music} from './feedback.mjs'
 import {load,save} from './storage.mjs'
-import {modes,solo,targets,goals} from './engine.mjs'
+import {modes,solo,targets,goals,styles} from './engine.mjs'
 
 const $=id=>document.getElementById(id)
 const dialog=$('dialog')
@@ -17,6 +17,7 @@ let game=null, playing=false, busy=false, timer, toastTimer, draft=4, modal='', 
 let difficulty=1,mode='classic'
 const worlds=['Château enchanté','Temple perdu','Forteresse de glace','Donjon volcanique','Pyramide antique']
 let theme=0
+let profiles=[0,1,2]
 const modeName=s=>modes[s.mode][0]
 const outcome=s=>s.winner===0?'Victoire !':s.mode==='clock'?'Temps écoulé':s.mode==='puzzle'?'Défi manqué':names[s.winner]+' gagne !'
 const timeLabel=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
@@ -222,6 +223,7 @@ function switches(speedOnly=false){
 }
 function setup(){
   theme=game?.theme??0
+  profiles=[0,1,2].map((v,i)=>game?.profiles?.[i]??v)
   draft=game?.pawns.length>1?game.pawns.length:4
   difficulty=game?.difficulty??1
   mode=game?.mode??'classic'
@@ -253,6 +255,9 @@ function show(kind){
   }else if(kind==='custom'){
     title='Personnaliser'
     body=`<div class="caps">Univers</div><div class="worlds">${worlds.map((title,i)=>`<button data-world="${i}" aria-pressed="${theme===i}"><span>${title}</span></button>`).join('')}</div>`
+    if(!solo(mode)){
+      body+='<div class="caps">Style des adversaires</div>'+profiles.slice(0,draft-1).map((current,i)=>`<label class="profile">${hero(i+1)}${names[i+1]}<select data-profile="${i}">${styles.map((style,id)=>`<option value="${id}" ${current===id?'selected':''}>${style}</option>`).join('')}</select></label>`).join('')
+    }
     actions=btn('options','Valider','key go')
   }else if(kind==='list'){
     title='Tes trésors'
@@ -330,7 +335,7 @@ async function newGame(){
   playing=false
   dismiss()
   await transact(async()=>{
-    if(await commit({...createGame(draft,Math.random,{difficulty,mode}),theme}))enter()
+    if(await commit({...createGame(draft,Math.random,{difficulty,mode}),theme,profiles:profiles.slice(0,draft-1)}))enter()
   })
 }
 function act(action){
@@ -426,6 +431,7 @@ function releaseTile(e){
 }
 spareEl.onpointerup=spareEl.onlostpointercapture=releaseTile
 dialog.addEventListener('change',e=>{
+  if(e.target.hasAttribute('data-profile'))profiles[Number(e.target.dataset.profile)]=Number(e.target.value)
   if(e.target.id==='mode'){
     mode=e.target.value
     show('setup')

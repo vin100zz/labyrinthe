@@ -22,7 +22,9 @@ process.env.TEST_GITHUB_PAGES='1'
     await p.selectOption('#mode',mode)
     const world=['zen','classic','clock','puzzle','free'].indexOf(mode)
     if(world>=0){
+      if(mode==='classic')await click('[data-level="3"]')
       await act('custom')
+      if(mode==='classic')await p.selectOption('[data-profile="0"]','2')
       await click('button[data-world="'+world+'"]')
       await act('options')
     }
@@ -50,6 +52,8 @@ process.env.TEST_GITHUB_PAGES='1'
       await act('close')
     }
     if(mode==='classic'){
+      assert.equal(start.difficulty,3)
+      assert.equal(start.profiles[0],2)
       await act('zoom')
       assert(await p.locator('#viewport.large').count())
       await act('zoom')

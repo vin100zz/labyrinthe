@@ -26,7 +26,8 @@ function shuffle(items,random) {
   }
   return items
 }
-export const levels=['Facile','Normal','Difficile']
+export const levels=['Facile','Normal','Difficile','Expert']
+export const styles=['Opportuniste','Agressive','Exploratrice']
 export const modes={
   classic:['Classique','Trouve tes trésors dans l’ordre et rentre au camp.'],
   express:['Express','Trois trésors dans l’ordre, puis retour au camp.'],
@@ -176,14 +177,14 @@ function region(board,start){
 }
 // Évaluer toutes les ripostes du prochain joueur sur une sélection de coups.
 // Seule la fin de sa pile est publique, jamais son trésor courant.
-function forecast(candidate,goal,returning){
+function forecast(candidate,goal,returning,expert){
   const {after,dest}=candidate
   const me=after.player,rival=(me+1)%after.pawns.length
   const pawns=after.pawns.slice()
   pawns[me]=dest
   const state={...after,pawns,phase:'insert',player:rival}
   const variants=rotations(state.spare.b)
-  let total=0,worst=Infinity,count=0,allowsWin=false
+  let total=0,worst=Infinity,count=0,allowsWin=false,danger
   for(let e=0;e<12;e++){
     if(e===state.blocked)continue
     for(const b of variants){
@@ -195,14 +196,40 @@ function forecast(candidate,goal,returning){
       const reach=!candidate.hit&&ours.has(target)?45:0
       const score=reach+Math.min(ours.size,16)-theirs.size*1.6
       total+=score
-      worst=Math.min(score,worst)
+      if(score<worst){worst=score;danger=reply}
       count++
     }
   }
-  return .6*total/count+.4*worst-(allowsWin?115:0)
+  let value=.6*total/count+.4*worst-(allowsWin?(expert?180:115):0)
+  if(expert&&!candidate.hit)value+=continuation(danger,me,goal)
+  return value
 }
-export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal,returning=false){
+// Simuler les autres adversaires en défense puis notre meilleure réponse.
+function continuation(state,me,goal){
+  const score=s=>{
+    const target=goal===undefined?homes[me]:s.board.findIndex(t=>t.prize===goal)
+    const area=region(s.board,s.pawns[me])
+    if(area.has(target))return 52
+    let best=16
+    for(const i of area)best=Math.min(best,distance(i,target))
+    return Math.min(area.size,12)-best*3
+  }
+  for(let player=(state.player+1)%state.pawns.length;;player=(player+1)%state.pawns.length){
+    let worst=Infinity,best=-Infinity,defense
+    for(const after of pushes({...state,player,phase:'insert'})){
+      const value=score(after)
+      if(value<worst){worst=value;defense=after}
+      best=Math.max(best,value)
+    }
+    if(player===me)return best
+    state=defense
+  }
+}
+export function choose({board,spare,pawns,blocked,player,turn,difficulty=1,profiles},goal,returning=false){
   const options=Array.isArray(goal)?goal:goal===undefined?[]:[goal]
+  const style=profiles?.[player-1]??0
+  const blockWeight=style===1?2.45:style===2 ? .2 : difficulty>=2 ? .85 : 0
+  const spaceWeight=style===2?2.5:style===1 ? .4 : .7
   const state={board,spare,pawns,blocked,player,phase:'insert'}
   const variants=rotations(spare.b)
   const candidates=[]
@@ -215,7 +242,7 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
       const after=insert(state,e,b)
       const choices=options.length?options.map(id=>after.board.findIndex(t=>t.prize===id)):[homes[player]]
       const routes=paths(after.board,after.pawns[player])
-      const pressure=difficulty===2?region(after.board,after.pawns[rival]).size:0
+      const pressure=blockWeight?region(after.board,after.pawns[rival]).size:0
       let best
       for(const [dest,path] of routes){
         const target=choices.reduce((a,b)=>distance(dest,a)<=distance(dest,b)?a:b)
@@ -223,7 +250,7 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
         // Le même tour rejoué après une fermeture donne le même résultat.
         const variation=Math.abs(Math.sin(turn*73+dest*37+e*131+b*13))*((turn%11===0)?48:7)
         const hit=target===dest
-        const rank=(hit?(options.length?1000:5000):0)-dist*16+routes.size*.7-path.length*.15+variation-pressure*.85
+        const rank=(hit?(options.length?1000:5000):0)-dist*16+routes.size*spaceWeight-path.length*.15+variation-pressure*blockWeight
         if(!best||rank>best.rank)best={entry:e,b,dest,rank,after,hit,aim:target<0?options[0]:after.board[target].prize??undefined}
       }
       candidates.push(best)
@@ -232,10 +259,10 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
   candidates.sort((a,b)=>b.rank-a.rank)
   let winner=candidates[0]
   // Une manche sur cinq, privilégier la course pour éviter les blocages mutuels.
-  if(difficulty===2&&Math.floor((turn-1)/pawns.length)%5!==4){
+  if(difficulty>=2&&Math.floor((turn-1)/pawns.length)%5!==4){
     // En fin de partie, vérifier aussi les défenses moins bien classées.
-    const finalists=returning?candidates:candidates.slice(0,8)
-    for(const c of finalists)c.rank+=forecast(c,c.aim,returning)
+    const finalists=returning?candidates:candidates.slice(0,difficulty===3?12:8)
+    for(const c of finalists)c.rank+=forecast(c,c.aim,returning,difficulty===3)
     winner=finalists.reduce((best,c)=>c.rank>best.rank?c:best)
   }
   const {entry,b,dest,rank}=winner
@@ -246,6 +273,7 @@ export function validate(s){
     !['insert','move','end'].includes(s.phase)||!(solo(s.mode)?[1]:[2,3,4]).includes(s.pawns?.length)||
     !Object.hasOwn(modes,s.mode??'classic')||
     (s.theme!==undefined&&![0,1,2,3,4].includes(s.theme))||
+    (s.profiles!==undefined&&(!Array.isArray(s.profiles)||!s.profiles.every(i=>[0,1,2].includes(i))))||
     s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
     (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
     (s.quota!==undefined&&(!Number.isInteger(s.quota)||s.quota<1||s.quota>24/s.pawns.length))||
