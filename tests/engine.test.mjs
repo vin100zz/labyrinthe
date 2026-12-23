@@ -1,8 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,insert,move,lanes,rotate,homes,paths,choose,validate,objective} from '../app/engine.mjs'
+import {createGame,insert,move,lanes,rotate,homes,paths,choose,validate,objective,goals} from '../app/engine.mjs'
 
 const rng=seed=>()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+test('course commune, chasse libre et variantes sans adversaires',()=>{
+ for(const mode of ['race','free','fog','zen','clock']){
+   let s=createGame(3,rng(40),{mode})
+   while(s.phase!=='end'&&s.turn<=300){
+     assert(validate(s))
+     if(mode==='race')assert(s.decks.every(d=>d[0]===s.shared[0]))
+     const plan=choose(s,goals(s))
+     s=move(insert(s,plan.entry,plan.b),plan.dest)
+   }
+   assert.equal(s.phase,'end',mode)
+   assert.equal(s.decks[s.winner].length,0)
+ }
+})
+test('le puzzle admet une solution en deux poussées autorisées',()=>{
+ for(let seed=0;seed<8;seed++){
+   const s=createGame(1,rng(seed),{mode:'puzzle'})
+   const goal=s.decks[0][0]
+   let solved=false
+   for(let e=0;e<12&&!solved;e++)for(let r=0;r<4&&!solved;r++){
+     const a=insert(s,e,rotate(s.spare.b,r))
+     for(const dest of paths(a.board,a.pawns[0]).keys()){
+       const b=move(a,dest)
+       if(b.winner===0){solved=true;break}
+       const plan=choose(b,goal)
+       const result=move(insert(b,plan.entry,plan.b),plan.dest)
+       assert.equal(result.phase,'end')
+       if(result.winner===0){solved=true;break}
+     }
+   }
+   assert(solved)
+ }
+})
 test('24 trésors uniques, 34 mobiles, piles égales, rotations réversibles',()=>{
  for(const n of [2,3,4]){
    const game=createGame(n,rng(n))

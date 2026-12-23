@@ -27,10 +27,24 @@ function shuffle(items,random) {
   return items
 }
 export const levels=['Facile','Normal','Difficile']
-export function createGame(count=3,random=Math.random,{difficulty=1,quick=false}={}) {
-  if(![2,3,4].includes(count)) throw Error('Effectif invalide')
+export const modes={
+  classic:['Classique','Trouve tes trésors dans l’ordre et rentre au camp.'],
+  express:['Express','Trois trésors dans l’ordre, puis retour au camp.'],
+  race:['Course au trésor','Même cible pour tous. Chaque prise change la cible. Atteins le quota en premier.'],
+  free:['Chasse libre','Trouve tes trésors dans l’ordre de ton choix, puis rentre au camp.'],
+  clock:['Contre-la-montre','En solo, récupère un maximum de trésors en cinq minutes de jeu actif.'],
+  puzzle:['Puzzle','En solo, rejoins le trésor en deux poussées. Pas de retour au camp.'],
+  fog:['Brouillard de guerre','Seuls tes environs et les chemins accessibles sont visibles. Reviens au camp après la chasse.'],
+  zen:['Solo zen','À ton rythme, retrouve tes trésors puis reviens au camp.']
+}
+export const solo=mode=>['zen','puzzle','clock'].includes(mode)
+export function createGame(count=3,random=Math.random,{difficulty=1,quick=false,mode=quick?'express':'classic',amount}={}) {
+  if(!Object.hasOwn(modes,mode))throw Error('Mode invalide')
+  if(solo(mode))count=1
+  else if(![2,3,4].includes(count)) throw Error('Effectif invalide')
   if(!levels[difficulty]||!Number.isInteger(difficulty))throw Error('Difficulté invalide')
-  const quota=quick?3:24/count
+  const quota=({express:3,puzzle:1,clock:24})[mode]??amount??(count===1?6:24/count)
+  if(!Number.isInteger(quota)||quota<1||quota>24/count)throw Error('Nombre de trésors invalide')
   const board=Array(49).fill(null)
   const fixed=[6,14,14,12,7,7,14,13,7,11,13,13,3,11,11,9]
   const ids=[0,2,4,6,14,16,18,20,28,30,32,34,42,44,46,48]
@@ -43,12 +57,24 @@ export function createGame(count=3,random=Math.random,{difficulty=1,quick=false}
   shuffle(loose,random)
   for(let i=0;i<49;i++) if(!board[i])board[i]=loose.pop()
   const deck=shuffle(prizes.map((_,i)=>i),random)
-  return {
+  const state={
     version:1,board,spare:loose[0],pawns:homes.slice(0,count),
-    difficulty,quota,decks:Array.from({length:count},()=>deck.splice(0,quota)),
+    mode,difficulty,quota,decks:Array.from({length:count},(_,i)=>deck.slice(i*quota,(i+1)*quota)),
     player:0,turn:1,phase:'insert',blocked:-1,entry:null,selected:null,
     planned:null,last:null,winner:null
   }
+  if(mode==='race'){
+    state.shared=deck
+    state.decks=state.decks.map(()=>deck.slice(0,quota))
+  }
+  if(mode==='clock')state.remaining=300000
+  if(mode==='puzzle')state.decks=[[puzzleGoal(state,deck)]]
+  return state
+}
+export const goals=(s,p=s.player)=>s.mode==='free'?s.decks[p]:s.decks[p].slice(0,1)
+export function targets(s,p=0){
+  if(!s.decks[p].length)return [homes[p]]
+  return goals(s,p).map(prize=>s.board.findIndex(t=>t.prize===prize))
 }
 export function objective(s,p=s.player){
   const prize=s.decks[p][0]
@@ -87,17 +113,55 @@ export function move(s,dest){
   if(s.phase!=='move'||!paths(s.board,s.pawns[p]).has(dest))throw Error('Destination inaccessible')
   const pawns=[...s.pawns], decks=s.decks.slice()
   pawns[p]=dest
-  const prize=decks[p].length&&dest===objective(s)?decks[p][0]:null
-  if(prize!==null)decks[p]=decks[p].slice(1)
-  const won=!decks[p].length&&dest===homes[p]
+  const item=s.board[dest].prize
+  const prize=goals(s,p).includes(item)?item:null
+  let shared=s.shared
+  if(prize!==null){
+    decks[p]=decks[p].filter(id=>id!==prize)
+    if(s.mode==='race'){
+      shared=shared.slice(1)
+      for(let i=0;i<decks.length;i++)decks[i]=shared.slice(0,decks[i].length)
+    }
+  }
+  const won=!decks[p].length&&(['puzzle','race','clock'].includes(s.mode)||dest===homes[p])
+  const failed=s.mode==='puzzle'&&s.turn>=2&&!won
   const last={prize,player:p,dest,entry:s.entry,route:paths(s.board,s.pawns[p]).get(dest)}
-  return {...s,pawns,decks,last,history:[last,...(s.history||[])].slice(0,s.pawns.length),
-    phase:won?'end':'insert',winner:won?p:null,player:won?p:(p+1)%pawns.length,
+  return {...s,...(shared?{shared}:{}),pawns,decks,last,history:[last,...(s.history||[])].slice(0,s.pawns.length),
+    phase:won||failed?'end':'insert',winner:won?p:null,player:won?p:(p+1)%pawns.length,
     turn:s.turn+1,entry:null,selected:null,planned:null}
 }
 
 const distance=(a,b)=>b===-1?16:Math.abs(row(a)-row(b))+Math.abs(col(a)-col(b))
 const rotations=b=>[...new Set([0,1,2,3].map(n=>rotate(b,n)))]
+function* pushes(state){
+  for(let entry=0;entry<12;entry++)if(entry!==state.blocked){
+    for(const b of rotations(state.spare.b))yield insert(state,entry,b)
+  }
+}
+// Écarter les solutions en un coup. À chaque première poussée on peut
+// terminer sur toute la composante accessible, puis subir la seconde.
+function puzzleGoal(state,deck){
+  const first=[],easy=new Set()
+  for(const a of pushes(state)){
+    const starts=[...region(a.board,a.pawns[0])]
+    first.push([a,starts])
+    for(const i of starts)easy.add(a.board[i].prize)
+  }
+  for(const [a,starts] of first){
+    for(const b of pushes({...a,phase:'insert',pawns:starts})){
+      const visited=new Set()
+      for(const start of b.pawns){
+        if(visited.has(start))continue
+        for(const i of region(b.board,start)){
+          visited.add(i)
+          const item=b.board[i].prize
+          if(item!==null&&!easy.has(item))return item
+        }
+      }
+    }
+  }
+  return deck.find(id=>easy.has(id))
+}
 // Composante connexe sans construire les chemins pendant les simulations.
 function region(board,start){
   const seen=new Set([start])
@@ -138,6 +202,7 @@ function forecast(candidate,goal,returning){
   return .6*total/count+.4*worst-(allowsWin?115:0)
 }
 export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal,returning=false){
+  const options=Array.isArray(goal)?goal:goal===undefined?[]:[goal]
   const state={board,spare,pawns,blocked,player,phase:'insert'}
   const variants=rotations(spare.b)
   const candidates=[]
@@ -148,17 +213,18 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
     if(difficulty===0&&(e+Math.floor((turn-1)/pawns.length)+player)%3!==0)continue
     for(const b of variants){
       const after=insert(state,e,b)
-      const target=goal===undefined?homes[player]:after.board.findIndex(t=>t.prize===goal)
+      const choices=options.length?options.map(id=>after.board.findIndex(t=>t.prize===id)):[homes[player]]
       const routes=paths(after.board,after.pawns[player])
       const pressure=difficulty===2?region(after.board,after.pawns[rival]).size:0
       let best
       for(const [dest,path] of routes){
+        const target=choices.reduce((a,b)=>distance(dest,a)<=distance(dest,b)?a:b)
         const dist=distance(dest,target)
         // Le même tour rejoué après une fermeture donne le même résultat.
         const variation=Math.abs(Math.sin(turn*73+dest*37+e*131+b*13))*((turn%11===0)?48:7)
         const hit=target===dest
-        const rank=(hit?(goal===undefined?5000:1000):0)-dist*16+routes.size*.7-path.length*.15+variation-pressure*.85
-        if(!best||rank>best.rank)best={entry:e,b,dest,rank,after,hit}
+        const rank=(hit?(options.length?1000:5000):0)-dist*16+routes.size*.7-path.length*.15+variation-pressure*.85
+        if(!best||rank>best.rank)best={entry:e,b,dest,rank,after,hit,aim:target<0?options[0]:after.board[target].prize??undefined}
       }
       candidates.push(best)
     }
@@ -169,7 +235,7 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
   if(difficulty===2&&Math.floor((turn-1)/pawns.length)%5!==4){
     // En fin de partie, vérifier aussi les défenses moins bien classées.
     const finalists=returning?candidates:candidates.slice(0,8)
-    for(const c of finalists)c.rank+=forecast(c,goal,returning)
+    for(const c of finalists)c.rank+=forecast(c,c.aim,returning)
     winner=finalists.reduce((best,c)=>c.rank>best.rank?c:best)
   }
   const {entry,b,dest,rank}=winner
@@ -177,10 +243,13 @@ export function choose({board,spare,pawns,blocked,player,turn,difficulty=1},goal
 }
 export function validate(s){
   if(!s||s.version!==1||!Array.isArray(s.board)||s.board.length!==49||
-    !['insert','move','end'].includes(s.phase)||![2,3,4].includes(s.pawns?.length)||
+    !['insert','move','end'].includes(s.phase)||!(solo(s.mode)?[1]:[2,3,4]).includes(s.pawns?.length)||
+    !Object.hasOwn(modes,s.mode??'classic')||
     s.decks?.length!==s.pawns.length||s.pawns[s.player]===undefined||
     (s.difficulty!==undefined&&(!Number.isInteger(s.difficulty)||!levels[s.difficulty]))||
-    (s.quota!==undefined&&![3,24/s.pawns.length].includes(s.quota)))return false
+    (s.quota!==undefined&&(!Number.isInteger(s.quota)||s.quota<1||s.quota>24/s.pawns.length))||
+    (s.mode==='clock'&&(!Number.isFinite(s.remaining)||s.remaining<0||s.remaining>300000))||
+    (s.mode==='race'&&!Array.isArray(s.shared)))return false
   const tiles=[...s.board,s.spare]
   return tiles.every(t=>t&&[3,5,6,7,9,10,11,12,13,14].includes(t.b))&&
     new Set(tiles.map(t=>t.id)).size===50&&
